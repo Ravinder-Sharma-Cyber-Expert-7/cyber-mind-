@@ -1,0 +1,776 @@
+package com.example.localization
+
+import androidx.compose.runtime.compositionLocalOf
+import java.util.Locale
+
+enum class AppLanguage(
+    val code: String,
+    val nativeLabel: String,
+    val countryLabel: String,
+    val flag: String,
+    val isRtl: Boolean = false
+) {
+    SYSTEM("system", "Auto (System)", "Auto Country", "🌐"),
+    ENGLISH("en", "English", "Global / US / UK", "🇺🇸"),
+    HINDI("hi", "हिन्दी", "India", "🇮🇳"),
+    HINGLISH("hinglish", "Hinglish", "India (Mix)", "🇮🇳"),
+    URDU("ur", "اردو", "Pakistan / India", "🇵🇰", isRtl = true),
+    PUNJABI("pa", "ਪੰਜਾਬੀ", "India / Canada", "🇮🇳"),
+    MARATHI("mr", "मराठी", "India (MH)", "🇮🇳"),
+    BENGALI("bn", "বাংলা", "Bangladesh / India", "🇧🇩"),
+    ARABIC("ar", "العربية", "UAE / Saudi", "🇦🇪", isRtl = true),
+    SPANISH("es", "Español", "Spain / LATAM", "🇪🇸"),
+    FRENCH("fr", "Français", "France / Canada", "🇫🇷"),
+    GERMAN("de", "Deutsch", "Germany / EU", "🇩🇪"),
+    PORTUGUESE("pt", "Português", "Brazil / Portugal", "🇧🇷"),
+    RUSSIAN("ru", "Русский", "Russia / CIS", "🇷🇺"),
+    INDONESIAN("id", "Bahasa Indonesia", "Indonesia", "🇮🇩"),
+    JAPANESE("ja", "日本語", "Japan", "🇯🇵"),
+    CHINESE("zh", "中文", "China / Singapore", "🇨🇳");
+
+    val displayChipLabel: String
+        get() = "$flag $nativeLabel"
+
+    companion object {
+        val ALL_ALLOWED_CODES: List<String> = entries.map { it.code }
+
+        fun fromCode(code: String): AppLanguage =
+            entries.firstOrNull { it.code == code } ?: SYSTEM
+
+        fun detectSystemLocaleLabel(): String {
+            val loc = Locale.getDefault()
+            val country = loc.displayCountry.ifBlank { loc.country.ifBlank { "Global" } }
+            val lang = loc.displayLanguage.ifBlank { loc.language.uppercase(Locale.US) }
+            return "$country • $lang (${loc.language})"
+        }
+    }
+}
+
+data class AppStrings(
+    val appName: String,
+    val zPlusInit: String,
+    val zPlusSubtitle: String,
+    val permissionsTitle: String,
+    val permissionsSubtitle: String,
+    val permNotification: String,
+    val permNotificationDesc: String,
+    val permCamera: String,
+    val permCameraDesc: String,
+    val permMic: String,
+    val permMicDesc: String,
+    val permMedia: String,
+    val permMediaDesc: String,
+    val grantPermission: String,
+    val granted: String,
+    val readyZeroPerm: String,
+    val continueAction: String,
+    val languageLabel: String,
+    val loginTitle: String,
+    val loginSubtitle: String,
+    val signInGoogle: String,
+    val secureBadge: String,
+    val setupProfileTitle: String,
+    val setupProfileSubtitle: String,
+    val fullName: String,
+    val ageLabel: String,
+    val phoneLabel: String,
+    val emailLabel: String,
+    val bioLabel: String,
+    val saveContinue: String,
+    val tabHome: String,
+    val tabCourses: String,
+    val tabChat: String,
+    val tabLive: String,
+    val tabCommunity: String,
+    val tabFounder: String,
+    val tabProfile: String,
+    val homeWelcome: String,
+    val dailyCyberTip: String,
+    val streakLabel: String,
+    val aiTutorTitle: String,
+    val aiTutorSubtitle: String,
+    val askAiNow: String,
+    val liveUpdatesHeader: String,
+    val noUpdatesYet: String,
+    val founderSectionTitle: String,
+    val visitWebsite: String,
+    val freeCoursesHeader: String,
+    val paidCoursesHeader: String,
+    val freeBadge: String,
+    val unlockedBadge: String,
+    val lockedBadge: String,
+    val openCourse: String,
+    val unlockCourse: String,
+    val requestCourseTitle: String,
+    val requestCourseTopicHint: String,
+    val requestCourseDetailsHint: String,
+    val submitRequest: String,
+    val liveClassHeader: String,
+    val liveNow: String,
+    val liveOffline: String,
+    val activeMembers: String,
+    val joinLiveClass: String,
+    val leaveClass: String,
+    val liveDoubtChat: String,
+    val typeDoubtHint: String,
+    val incomingLiveCall: String,
+    val declineCall: String,
+    val communitySearchHint: String,
+    val communityMembers: String,
+    val communityFeed: String,
+    val writePostHint: String,
+    val publishPost: String,
+    val editProfile: String,
+    val changePhoto: String,
+    val certificatesHeader: String,
+    val downloadCertificate: String,
+    val adminVault: String,
+    val signOut: String,
+    val upiCheckoutTitle: String,
+    val copyUpiId: String,
+    val utrHint: String,
+    val noUpiPinNotice: String,
+    val confirmOnWhatsapp: String,
+    val adminVaultTitle: String,
+    val enterVaultPassword: String,
+    val unlockVault: String,
+    val blockedTitle: String,
+    val blockedSubtitle: String,
+    val lessonsLabel: String,
+    val practiceQuizLabel: String,
+    val markComplete: String,
+    val completedLabel: String
+)
+
+private val EnglishStrings = AppStrings(
+    appName = "Cyber Mind",
+    zPlusInit = "Initializing Z-Plus Security...",
+    zPlusSubtitle = "EXECUTIVE ACADEMY • REAL-TIME SYNC",
+    permissionsTitle = "System Permissions",
+    permissionsSubtitle = "Enable hardware access for live classes, instant call alerts, and secure media picking.",
+    permNotification = "Notifications",
+    permNotificationDesc = "Instant incoming live-class alerts and admin broadcasts.",
+    permCamera = "Camera",
+    permCameraDesc = "Video presence inside Jitsi Meet live classes.",
+    permMic = "Microphone",
+    permMicDesc = "Ask live doubts during video classes.",
+    permMedia = "Storage / Media Picker",
+    permMediaDesc = "Zero-permission Android Photo Picker ready for profile photos.",
+    grantPermission = "Enable",
+    granted = "Active",
+    readyZeroPerm = "Play-Safe Ready",
+    continueAction = "Enter Cyber Mind",
+    languageLabel = "Country & Language",
+    loginTitle = "Z-Plus Secure Sign In",
+    loginSubtitle = "Authenticate securely to sync courses, live attendance, and verified certificates.",
+    signInGoogle = "Continue with Google",
+    secureBadge = "Z-PLUS ZERO-TRUST ENCRYPTED",
+    setupProfileTitle = "Complete Student Profile",
+    setupProfileSubtitle = "Your name appears on live attendance and verified certificates.",
+    fullName = "Full Name",
+    ageLabel = "Age",
+    phoneLabel = "Phone Number (Optional)",
+    emailLabel = "Email Address",
+    bioLabel = "Bio / Learning Goal",
+    saveContinue = "Save & Enter Academy",
+    tabHome = "Home",
+    tabCourses = "Courses",
+    tabChat = "Chat",
+    tabLive = "Live",
+    tabCommunity = "Feed",
+    tabFounder = "Founder",
+    tabProfile = "Profile",
+    homeWelcome = "Executive Hub",
+    dailyCyberTip = "Daily Cyber Intel",
+    streakLabel = "Day Streak",
+    aiTutorTitle = "AI Study Assistants",
+    aiTutorSubtitle = "Ask doubts on Ethical Hacking, Python, Java & AI",
+    askAiNow = "Open AI Tutor",
+    liveUpdatesHeader = "Live Updates & Upcoming Courses",
+    noUpdatesYet = "No admin broadcasts yet. Stay tuned for live sessions.",
+    founderSectionTitle = "Founder • Ravinder Sharma",
+    visitWebsite = "Visit Official Website",
+    freeCoursesHeader = "Free Courses (Instant Access)",
+    paidCoursesHeader = "Pro Paid Courses (₹4,999)",
+    freeBadge = "FREE",
+    unlockedBadge = "UNLOCKED",
+    lockedBadge = "LOCKED • ₹4,999",
+    openCourse = "Open Course",
+    unlockCourse = "Pay ₹4,999 & Unlock",
+    requestCourseTitle = "Request a Course",
+    requestCourseTopicHint = "Course topic (e.g., Bug Bounty, Linux Lab)",
+    requestCourseDetailsHint = "What would you like to learn in the next batch?",
+    submitRequest = "Send Request to Admin",
+    liveClassHeader = "Live Video Classroom",
+    liveNow = "LIVE NOW",
+    liveOffline = "OFFLINE",
+    activeMembers = "Members Joined",
+    joinLiveClass = "Join Live Class",
+    leaveClass = "Leave Class",
+    liveDoubtChat = "Live Doubt Box",
+    typeDoubtHint = "Ask your doubt live...",
+    incomingLiveCall = "INCOMING LIVE CLASS",
+    declineCall = "Decline",
+    communitySearchHint = "Search students by name...",
+    communityMembers = "Academy Directory",
+    communityFeed = "Student Study Feed",
+    writePostHint = "Share a note, lab screenshot, or question...",
+    publishPost = "Post",
+    editProfile = "Save Profile",
+    changePhoto = "Change Photo",
+    certificatesHeader = "Verified Certificates",
+    downloadCertificate = "Download Certificate",
+    adminVault = "Admin Vault",
+    signOut = "Sign Out",
+    upiCheckoutTitle = "VIP Course Payment (₹4,999)",
+    copyUpiId = "Copy UPI ID",
+    utrHint = "Enter 12-Digit UTR / Transaction ID",
+    noUpiPinNotice = "Security Notice: Never enter or share your UPI PIN anywhere.",
+    confirmOnWhatsapp = "Send Automated WhatsApp Receipt",
+    adminVaultTitle = "Z-Plus Admin Vault",
+    enterVaultPassword = "Enter Admin Vault Password",
+    unlockVault = "Verify & Unlock",
+    blockedTitle = "Access Suspended",
+    blockedSubtitle = "This account has been restricted by Cyber Mind Z-Plus Security.",
+    lessonsLabel = "Lessons & Labs",
+    practiceQuizLabel = "Practice Quiz",
+    markComplete = "Mark Lesson Done",
+    completedLabel = "Completed"
+)
+
+private val HindiStrings = EnglishStrings.copy(
+    zPlusInit = "Z-Plus सिक्योरिटी शुरू हो रही है...",
+    zPlusSubtitle = "प्रो एकेडमी • रियल-टाइम सिंक",
+    permissionsTitle = "सिस्टम परमिशन",
+    permissionsSubtitle = "लाइव क्लास, रिंगिंग अलर्ट और सुरक्षित प्रोफ़ाइल फोटो के लिए परमिशन चालू करें।",
+    permNotification = "नोटिफिकेशन",
+    permNotificationDesc = "लाइव क्लास कॉल अलर्ट और एडमिन ब्रॉडकास्ट के लिए।",
+    permCamera = "कैमरा",
+    permCameraDesc = "Jitsi Meet लाइव वीडियो क्लास के लिए।",
+    permMic = "माइक्रोफोन",
+    permMicDesc = "लाइव क्लास में बोलकर डाउट पूछने के लिए।",
+    permMedia = "स्टोरेज / मीडिया पिकर",
+    permMediaDesc = "सुरक्षित Android Photo Picker पहले से तैयार है।",
+    grantPermission = "चालू करें",
+    granted = "चालू है",
+    readyZeroPerm = "सुरक्षित तैयार",
+    continueAction = "Cyber Mind खोलें",
+    languageLabel = "देश और भाषा चुनें",
+    loginTitle = "Z-Plus सुरक्षित लॉगिन",
+    loginSubtitle = "कोर्सेज, लाइव अटेंडेंस और वेरिफाइड सर्टिफिकेट के लिए साइन-इन करें।",
+    signInGoogle = "Google से लॉगिन करें",
+    setupProfileTitle = "अपनी प्रोफाइल पूरी करें",
+    setupProfileSubtitle = "आपका नाम लाइव अटेंडेंस और सर्टिफिकेट पर दिखेगा।",
+    fullName = "पूरा नाम",
+    ageLabel = "उम्र",
+    phoneLabel = "फोन नंबर (वैकल्पिक)",
+    emailLabel = "ईमेल पता",
+    bioLabel = "बायो / आपका लक्ष्य",
+    saveContinue = "सेव करें और आगे बढ़ें",
+    tabHome = "होम",
+    tabCourses = "कोर्स",
+    tabChat = "चैट",
+    tabLive = "लाइव",
+    tabCommunity = "फ़ीड",
+    tabFounder = "फाउंडर",
+    tabProfile = "प्रोफाइल",
+    homeWelcome = "एकेडमी हब",
+    dailyCyberTip = "आज का साइबर टिप",
+    streakLabel = "दिन स्ट्रीक",
+    aiTutorTitle = "AI स्टडी असिस्टेंट",
+    aiTutorSubtitle = "एथिकल हैकिंग, Python, Java और AI के डाउट पूछें",
+    askAiNow = "AI ट्यूटर खोलें",
+    liveUpdatesHeader = "रियल-टाइम अपडेट्स और आने वाले कोर्सेज",
+    noUpdatesYet = "अभी कोई नया एडमिन अपडेट नहीं है।",
+    founderSectionTitle = "फाउंडर • रविंद्र शर्मा",
+    visitWebsite = "ऑफिशियल वेबसाइट देखें",
+    freeCoursesHeader = "फ्री कोर्सेज (तुरंत खोलें)",
+    paidCoursesHeader = "पेड VIP कोर्सेज (₹4,999)",
+    freeBadge = "फ्री",
+    unlockedBadge = "अनलॉक",
+    lockedBadge = "लॉक • ₹4,999",
+    openCourse = "कोर्स खोलें",
+    unlockCourse = "₹4,999 पेमेंट करके अनलॉक करें",
+    requestCourseTitle = "नए कोर्स की रिक्वेस्ट करें",
+    requestCourseTopicHint = "कोर्स का नाम (जैसे Bug Bounty, Linux)",
+    requestCourseDetailsHint = "आप अगली क्लास में क्या सीखना चाहते हैं?",
+    submitRequest = "एडमिन को रिक्वेस्ट भेजें",
+    liveClassHeader = "लाइव वीडियो क्लासरूम",
+    liveNow = "लाइव चालू है",
+    liveOffline = "ऑफलाइन",
+    activeMembers = "जुड़े मेंबर्स",
+    joinLiveClass = "लाइव क्लास जॉइन करें",
+    leaveClass = "क्लास छोड़ें",
+    liveDoubtChat = "लाइव डाउट बॉक्स",
+    typeDoubtHint = "अपना सवाल यहाँ लिखें...",
+    incomingLiveCall = "लाइव क्लास कॉल आ रही है",
+    declineCall = "अस्वीकार करें",
+    communitySearchHint = "नाम से स्टूडेंट्स खोजें...",
+    communityMembers = "स्टूडेंट डायरेक्टरी",
+    communityFeed = "स्टूडेंट स्टडी फ़ीड",
+    writePostHint = "कोई सवाल या नोट शेयर करें...",
+    publishPost = "पोस्ट करें",
+    editProfile = "प्रोफाइल सेव करें",
+    changePhoto = "फोटो बदलें",
+    certificatesHeader = "वेरिफाइड सर्टिफिकेट्स",
+    downloadCertificate = "सर्टिफिकेट डाउनलोड करें",
+    adminVault = "एडमिन वॉल्ट",
+    signOut = "लॉग आउट",
+    upiCheckoutTitle = "VIP कोर्स पेमेंट (₹4,999)",
+    copyUpiId = "UPI ID कॉपी करें",
+    utrHint = "12-अंकों का UTR / Transaction ID डालें",
+    noUpiPinNotice = "सुरक्षा चेतावनी: कहीं भी अपना UPI PIN न डालें।",
+    confirmOnWhatsapp = "WhatsApp पर पेमेंट कन्फर्म करें",
+    adminVaultTitle = "Z-Plus एडमिन वॉल्ट",
+    enterVaultPassword = "एडमिन पासवर्ड डालें",
+    unlockVault = "वेरिफाई और अनलॉक करें",
+    blockedTitle = "अकाउंट ब्लॉक है",
+    blockedSubtitle = "यह अकाउंट Cyber Mind Z-Plus सिक्योरिटी द्वारा प्रतिबंधित है।",
+    lessonsLabel = "लेसन और प्रैक्टिस",
+    practiceQuizLabel = "प्रैक्टिस क्विज़",
+    markComplete = "लेसन पूरा मार्क करें",
+    completedLabel = "पूरा हुआ"
+)
+
+private val HinglishStrings = EnglishStrings.copy(
+    zPlusInit = "Z-Plus Security Initialize ho rahi hai...",
+    permissionsTitle = "System Permissions",
+    permissionsSubtitle = "Live class, incoming call ring alert aur photo picker ke liye permissions enable karein.",
+    grantPermission = "Enable Karein",
+    granted = "Active Hai",
+    continueAction = "Cyber Mind Mein Enter Karein",
+    languageLabel = "Country & Language Chunein",
+    loginTitle = "Z-Plus Secure Login",
+    loginSubtitle = "Courses, live attendance aur verified certificate sync karne ke liye login karein.",
+    signInGoogle = "Google Se Continue Karein",
+    setupProfileTitle = "Apna Profile Setup Karein",
+    saveContinue = "Save Karein & Aage Badhein",
+    homeWelcome = "Academy Hub",
+    dailyCyberTip = "Aaj Ka Cyber Tip",
+    aiTutorTitle = "AI Study Assistants",
+    aiTutorSubtitle = "Ethical Hacking, Python, Java aur AI doubts turant poochein",
+    askAiNow = "AI Tutor Kholein",
+    liveUpdatesHeader = "Live Updates & Upcoming Courses",
+    founderSectionTitle = "Founder • Ravinder Sharma",
+    visitWebsite = "Official Website Visit Karein",
+    freeCoursesHeader = "Free Courses (Turant Kholein)",
+    paidCoursesHeader = "Paid VIP Courses (₹4,999)",
+    openCourse = "Course Kholein",
+    unlockCourse = "₹4,999 Pay Karke Unlock Karein",
+    requestCourseTitle = "Naya Course Request Karein",
+    submitRequest = "Admin Ko Request Bhejein",
+    joinLiveClass = "Live Class Join Karein",
+    incomingLiveCall = "LIVE CLASS CALL AA RAHI HAI",
+    communitySearchHint = "Naam se students search karein...",
+    downloadCertificate = "Certificate Download Karein",
+    confirmOnWhatsapp = "WhatsApp Par Auto-Receipt Bhejein",
+    noUpiPinNotice = "Security Alert: Apna UPI PIN kabhi enter ya share na karein."
+)
+
+private val UrduStrings = EnglishStrings.copy(
+    zPlusInit = "Z-Plus سیکیورٹی شروع ہو رہی ہے...",
+    permissionsTitle = "سسٹم اجازتیں",
+    permissionsSubtitle = "لائیو کلاس، کال الرٹ اور پروفائل فوٹو کے لیے اجازتیں فعال کریں۔",
+    permNotification = "نوٹیفکیشن",
+    permCamera = "کیمرہ",
+    permMic = "مائیکروفون",
+    permMedia = "میڈیا پکر",
+    grantPermission = "فعال کریں",
+    granted = "فعال",
+    continueAction = "سائبر مائنڈ کھولیں",
+    languageLabel = "ملک اور زبان",
+    loginTitle = "Z-Plus محفوظ لاگ ان",
+    signInGoogle = "Google کے ساتھ جاری رکھیں",
+    fullName = "پورا نام",
+    ageLabel = "عمر",
+    phoneLabel = "فون نمبر",
+    emailLabel = "ای میل",
+    bioLabel = "بایو",
+    saveContinue = "محفوظ کریں",
+    tabHome = "ہوم",
+    tabCourses = "کورسز",
+    tabChat = "چیٹ",
+    tabLive = "لائیو",
+    tabCommunity = "فیڈ",
+    tabFounder = "بانی",
+    tabProfile = "پروفائل",
+    founderSectionTitle = "بانی • رویندر شرما",
+    visitWebsite = "آفیشل ویب سائٹ دیکھیں",
+    freeCoursesHeader = "مفت کورسز",
+    paidCoursesHeader = "پیڈ کورسز (₹4,999)",
+    openCourse = "کورس کھولیں",
+    unlockCourse = "ان لاک ₹4,999",
+    joinLiveClass = "لائیو کلاس جوائن کریں",
+    declineCall = "مسترد کریں",
+    downloadCertificate = "سرٹیفکیٹ ڈاؤن لوڈ کریں",
+    confirmOnWhatsapp = "WhatsApp پر ادائیگی کی تصدیق کریں",
+    signOut = "سائن آؤٹ"
+)
+
+private val PunjabiStrings = EnglishStrings.copy(
+    zPlusInit = "Z-Plus ਸੁਰੱਖਿਆ ਸ਼ੁਰੂ ਹੋ ਰਹੀ ਹੈ...",
+    permissionsTitle = "ਸਿਸਟਮ ਇਜਾਜ਼ਤਾਂ",
+    permissionsSubtitle = "ਲਾਈਵ ਕਲਾਸ, ਕਾਲ ਅਲਰਟ ਅਤੇ ਫੋਟੋ ਲਈ ਇਜਾਜ਼ਤਾਂ ਚਾਲੂ ਕਰੋ।",
+    permNotification = "ਨੋਟੀਫਿਕੇਸ਼ਨ",
+    permCamera = "ਕੈਮਰਾ",
+    permMic = "ਮਾਈਕ੍ਰੋਫ਼ੋਨ",
+    permMedia = "ਮੀਡੀਆ ਪਿਕਰ",
+    grantPermission = "ਚਾਲੂ ਕਰੋ",
+    granted = "ਚਾਲੂ ਹੈ",
+    continueAction = "Cyber Mind ਖੋਲ੍ਹੋ",
+    languageLabel = "ਦੇਸ਼ ਅਤੇ ਭਾਸ਼ਾ",
+    loginTitle = "Z-Plus ਸੁਰੱਖਿਅਤ ਲਾਗਇਨ",
+    signInGoogle = "Google ਨਾਲ ਲਾਗਇਨ ਕਰੋ",
+    tabHome = "ਹੋਮ",
+    tabCourses = "ਕੋਰਸ",
+    tabChat = "ਚੈਟ",
+    tabLive = "ਲਾਈਵ",
+    tabCommunity = "ਫ਼ੀਡ",
+    tabFounder = "ਫਾਊਂਡਰ",
+    tabProfile = "ਪ੍ਰੋਫਾਈਲ",
+    founderSectionTitle = "ਫਾਊਂਡਰ • ਰਵਿੰਦਰ ਸ਼ਰਮਾ",
+    visitWebsite = "ਅਧਿਕਾਰਤ ਵੈੱਬਸਾਈਟ ਵੇਖੋ",
+    freeCoursesHeader = "ਮੁਫ਼ਤ ਕੋਰਸ",
+    paidCoursesHeader = "ਪੇਡ ਕੋਰਸ (₹4,999)",
+    openCourse = "ਕੋਰਸ ਖੋਲ੍ਹੋ",
+    unlockCourse = "ਅਨਲਾਕ ₹4,999",
+    joinLiveClass = "ਲਾਈਵ ਕਲਾਸ ਜੁਆਇਨ ਕਰੋ",
+    downloadCertificate = "ਸਰਟੀਫਿਕੇਟ ਡਾਊਨਲੋਡ ਕਰੋ",
+    confirmOnWhatsapp = "WhatsApp ਤੇ ਭੁਗਤਾਨ ਪੱਕਾ ਕਰੋ",
+    signOut = "ਸਾਈਨ ਆਉਟ"
+)
+
+private val MarathiStrings = EnglishStrings.copy(
+    zPlusInit = "Z-Plus सुरक्षा सुरू होत आहे...",
+    permissionsTitle = "सिस्टम परवानग्या",
+    permissionsSubtitle = "लाइव्ह क्लास, कॉल अलर्ट आणि प्रोफाइल फोटोसाठी परवानग्या सुरू करा.",
+    permNotification = "नोटिफिकेशन",
+    permCamera = "कॅमेरा",
+    permMic = "मायक्रोफोन",
+    permMedia = "मीडिया पिकर",
+    grantPermission = "सुरू करा",
+    granted = "सुरू आहे",
+    continueAction = "Cyber Mind उघडा",
+    languageLabel = "देश आणि भाषा",
+    loginTitle = "Z-Plus सुरक्षित लॉगिन",
+    signInGoogle = "Google ने लॉगिन करा",
+    tabHome = "होम",
+    tabCourses = "कोर्स",
+    tabChat = "चॅट",
+    tabLive = "लाइव्ह",
+    tabCommunity = "फीड",
+    tabFounder = "संस्थापक",
+    tabProfile = "प्रोफाइल",
+    founderSectionTitle = "संस्थापक • रविंद्र शर्मा",
+    visitWebsite = "अधिकृत वेबसाइट पहा",
+    freeCoursesHeader = "मोफत कोर्सेस",
+    paidCoursesHeader = "पेड कोर्सेस (₹4,999)",
+    openCourse = "कोर्स उघडा",
+    unlockCourse = "अनलॉक ₹4,999",
+    joinLiveClass = "लाइव्ह क्लास जॉइन करा",
+    downloadCertificate = "सर्टिफिकेट डाउनलोड करा",
+    confirmOnWhatsapp = "WhatsApp वर पेमेंट कन्फर्म करा",
+    signOut = "साइन आउट"
+)
+
+private val BengaliStrings = EnglishStrings.copy(
+    zPlusInit = "Z-Plus সিকিউরিটি চালু হচ্ছে...",
+    permissionsTitle = "সিস্টেম পারমিশন",
+    languageLabel = "দেশ এবং ভাষা",
+    loginTitle = "Z-Plus নিরাপদ লগইন",
+    signInGoogle = "Google দিয়ে লগইন করুন",
+    tabHome = "হোম",
+    tabCourses = "কোর্স",
+    tabChat = "চ্যাট",
+    tabLive = "লাইভ",
+    tabCommunity = "ফিড",
+    tabFounder = "প্রতিষ্ঠাতা",
+    tabProfile = "প্রোফাইল",
+    founderSectionTitle = "প্রতিষ্ঠাতা • রবিন্দর শর্মা",
+    freeCoursesHeader = "ফ্রি কোর্সসমূহ",
+    paidCoursesHeader = "পেইড VIP কোর্স (₹4,999)",
+    openCourse = "কোর্স খুলুন",
+    unlockCourse = "₹4,999 আনলক করুন",
+    joinLiveClass = "লাইভ ক্লাসে যোগ দিন",
+    confirmOnWhatsapp = "WhatsApp-এ পেমেন্ট নিশ্চিত করুন",
+    signOut = "সাইন আউট"
+)
+
+private val ArabicStrings = EnglishStrings.copy(
+    zPlusInit = "جارٍ تهيئة أمان Z-Plus...",
+    permissionsTitle = "أذونات النظام",
+    languageLabel = "الدولة واللغة",
+    loginTitle = "تسجيل دخول Z-Plus الآمن",
+    signInGoogle = "المتابعة باستخدام Google",
+    tabHome = "الرئيسية",
+    tabCourses = "الدورات",
+    tabChat = "الدردشة",
+    tabLive = "مباشر",
+    tabCommunity = "المجتمع",
+    tabFounder = "المؤسس",
+    tabProfile = "الملف",
+    homeWelcome = "مركز الأكاديمية",
+    founderSectionTitle = "المؤسس • رافيندر شارما",
+    visitWebsite = "زيارة الموقع الرسمي",
+    freeCoursesHeader = "دورات مجانية",
+    paidCoursesHeader = "دورات VIP المدفوعة (₹4,999)",
+    openCourse = "فتح الدورة",
+    unlockCourse = "فتح ₹4,999",
+    joinLiveClass = "انضم للبث المباشر",
+    declineCall = "رفض",
+    confirmOnWhatsapp = "تأكيد الدفع عبر WhatsApp",
+    signOut = "تسجيل الخروج"
+)
+
+private val SpanishStrings = EnglishStrings.copy(
+    zPlusInit = "Iniciando seguridad Z-Plus...",
+    permissionsTitle = "Permisos del sistema",
+    languageLabel = "País e idioma",
+    loginTitle = "Acceso seguro Z-Plus",
+    signInGoogle = "Continuar con Google",
+    tabHome = "Inicio",
+    tabCourses = "Cursos",
+    tabChat = "Chat",
+    tabLive = "Vivo",
+    tabCommunity = "Feed",
+    tabFounder = "Fundador",
+    tabProfile = "Perfil",
+    homeWelcome = "Centro Ejecutivo",
+    founderSectionTitle = "Fundador • Ravinder Sharma",
+    visitWebsite = "Visitar sitio oficial",
+    freeCoursesHeader = "Cursos Gratis",
+    paidCoursesHeader = "Cursos VIP (₹4,999)",
+    openCourse = "Abrir curso",
+    unlockCourse = "Desbloquear ₹4,999",
+    joinLiveClass = "Unirse a clase en vivo",
+    confirmOnWhatsapp = "Confirmar pago en WhatsApp",
+    signOut = "Cerrar sesión"
+)
+
+private val FrenchStrings = EnglishStrings.copy(
+    zPlusInit = "Initialisation de Z-Plus...",
+    permissionsTitle = "Autorisations système",
+    languageLabel = "Pays et langue",
+    loginTitle = "Connexion sécurisée Z-Plus",
+    signInGoogle = "Continuer avec Google",
+    tabHome = "Accueil",
+    tabCourses = "Cours",
+    tabChat = "Chat",
+    tabLive = "Direct",
+    tabCommunity = "Fil",
+    tabFounder = "Fondateur",
+    tabProfile = "Profil",
+    homeWelcome = "Centre Académique",
+    founderSectionTitle = "Fondateur • Ravinder Sharma",
+    visitWebsite = "Visiter le site officiel",
+    freeCoursesHeader = "Cours Gratuits",
+    paidCoursesHeader = "Cours VIP (₹4,999)",
+    openCourse = "Ouvrir le cours",
+    unlockCourse = "Débloquer ₹4,999",
+    joinLiveClass = "Rejoindre le direct",
+    confirmOnWhatsapp = "Confirmer sur WhatsApp",
+    signOut = "Déconnexion"
+)
+
+private val GermanStrings = EnglishStrings.copy(
+    zPlusInit = "Z-Plus Sicherheit wird geladen...",
+    permissionsTitle = "Systemberechtigungen",
+    languageLabel = "Land & Sprache",
+    loginTitle = "Z-Plus Sicherer Login",
+    signInGoogle = "Mit Google fortfahren",
+    tabHome = "Start",
+    tabCourses = "Kurse",
+    tabChat = "Chat",
+    tabLive = "Live",
+    tabCommunity = "Feed",
+    tabFounder = "Gründer",
+    tabProfile = "Profil",
+    founderSectionTitle = "Gründer • Ravinder Sharma",
+    visitWebsite = "Offizielle Website",
+    freeCoursesHeader = "Kostenlose Kurse",
+    paidCoursesHeader = "VIP-Kurse (₹4,999)",
+    openCourse = "Kurs öffnen",
+    unlockCourse = "Freischalten ₹4,999",
+    joinLiveClass = "Live-Kurs beitreten",
+    confirmOnWhatsapp = "Auf WhatsApp bestätigen",
+    signOut = "Abmelden"
+)
+
+private val PortugueseStrings = EnglishStrings.copy(
+    zPlusInit = "Iniciando segurança Z-Plus...",
+    permissionsTitle = "Permissões do sistema",
+    languageLabel = "País e idioma",
+    loginTitle = "Login Seguro Z-Plus",
+    signInGoogle = "Continuar com Google",
+    tabHome = "Início",
+    tabCourses = "Cursos",
+    tabChat = "Chat",
+    tabLive = "Ao Vivo",
+    tabCommunity = "Feed",
+    tabFounder = "Fundador",
+    tabProfile = "Perfil",
+    founderSectionTitle = "Fundador • Ravinder Sharma",
+    visitWebsite = "Visitar site oficial",
+    freeCoursesHeader = "Cursos Gratuitos",
+    paidCoursesHeader = "Cursos VIP (₹4,999)",
+    openCourse = "Abrir curso",
+    unlockCourse = "Desbloquear ₹4,999",
+    joinLiveClass = "Entrar na aula ao vivo",
+    confirmOnWhatsapp = "Confirmar no WhatsApp",
+    signOut = "Sair"
+)
+
+private val RussianStrings = EnglishStrings.copy(
+    zPlusInit = "Инициализация Z-Plus...",
+    permissionsTitle = "Системные разрешения",
+    languageLabel = "Страна и язык",
+    loginTitle = "Безопасный вход Z-Plus",
+    signInGoogle = "Войти через Google",
+    tabHome = "Главная",
+    tabCourses = "Курсы",
+    tabChat = "Чат",
+    tabLive = "Эфир",
+    tabCommunity = "Лента",
+    tabFounder = "Основатель",
+    tabProfile = "Профиль",
+    founderSectionTitle = "Основатель • Равиндер Шарма",
+    visitWebsite = "Официальный сайт",
+    freeCoursesHeader = "Бесплатные курсы",
+    paidCoursesHeader = "VIP-курсы (₹4,999)",
+    openCourse = "Открыть курс",
+    unlockCourse = "Открыть ₹4,999",
+    joinLiveClass = "Войти в эфир",
+    confirmOnWhatsapp = "Подтвердить в WhatsApp",
+    signOut = "Выйти"
+)
+
+private val IndonesianStrings = EnglishStrings.copy(
+    zPlusInit = "Menginisialisasi Keamanan Z-Plus...",
+    permissionsTitle = "Izin Sistem",
+    languageLabel = "Negara & Bahasa",
+    loginTitle = "Login Aman Z-Plus",
+    signInGoogle = "Lanjut dengan Google",
+    tabHome = "Beranda",
+    tabCourses = "Kursus",
+    tabChat = "Chat",
+    tabLive = "Live",
+    tabCommunity = "Feed",
+    tabFounder = "Pendiri",
+    tabProfile = "Profil",
+    founderSectionTitle = "Pendiri • Ravinder Sharma",
+    visitWebsite = "Kunjungi Website Resmi",
+    freeCoursesHeader = "Kursus Gratis",
+    paidCoursesHeader = "Kursus VIP (₹4,999)",
+    openCourse = "Buka Kursus",
+    unlockCourse = "Buka ₹4,999",
+    joinLiveClass = "Gabung Kelas Live",
+    confirmOnWhatsapp = "Konfirmasi di WhatsApp",
+    signOut = "Keluar"
+)
+
+private val JapaneseStrings = EnglishStrings.copy(
+    zPlusInit = "Z-Plusセキュリティを初期化中...",
+    permissionsTitle = "システム権限",
+    languageLabel = "国と言語",
+    loginTitle = "Z-Plus セキュアログイン",
+    signInGoogle = "Googleで続行",
+    tabHome = "ホーム",
+    tabCourses = "講座",
+    tabChat = "チャット",
+    tabLive = "ライブ",
+    tabCommunity = "フィード",
+    tabFounder = "創設者",
+    tabProfile = "プロフィール",
+    founderSectionTitle = "創設者 • ラヴィンダー・シャルマ",
+    visitWebsite = "公式サイトを見る",
+    freeCoursesHeader = "無料コース",
+    paidCoursesHeader = "VIP有料コース (₹4,999)",
+    openCourse = "コースを開く",
+    unlockCourse = "₹4,999で解除",
+    joinLiveClass = "ライブ授業に参加",
+    confirmOnWhatsapp = "WhatsAppで支払い確認",
+    signOut = "サインアウト"
+)
+
+private val ChineseStrings = EnglishStrings.copy(
+    zPlusInit = "正在初始化 Z-Plus 安全系统...",
+    permissionsTitle = "系统权限",
+    languageLabel = "国家与语言",
+    loginTitle = "Z-Plus 安全登录",
+    signInGoogle = "使用 Google 登录",
+    tabHome = "首页",
+    tabCourses = "课程",
+    tabChat = "聊天",
+    tabLive = "直播",
+    tabCommunity = "动态",
+    tabFounder = "创始人",
+    tabProfile = "我的",
+    founderSectionTitle = "创始人 • Ravinder Sharma",
+    visitWebsite = "访问官方网站",
+    freeCoursesHeader = "免费课程",
+    paidCoursesHeader = "VIP 付费课程 (₹4,999)",
+    openCourse = "打开课程",
+    unlockCourse = "支付 ₹4,999 解锁",
+    joinLiveClass = "加入直播课堂",
+    confirmOnWhatsapp = "在 WhatsApp 确认付款",
+    signOut = "退出登录"
+)
+
+fun resolveStrings(language: AppLanguage): Pair<AppStrings, Boolean> {
+    val effective = if (language == AppLanguage.SYSTEM) {
+        val loc = Locale.getDefault()
+        val langCode = loc.language.lowercase(Locale.US)
+        val countryCode = loc.country.uppercase(Locale.US)
+        when {
+            langCode == "hi" -> AppLanguage.HINDI
+            langCode == "ur" -> AppLanguage.URDU
+            langCode == "pa" -> AppLanguage.PUNJABI
+            langCode == "mr" -> AppLanguage.MARATHI
+            langCode == "bn" -> AppLanguage.BENGALI
+            langCode == "ar" -> AppLanguage.ARABIC
+            langCode == "es" -> AppLanguage.SPANISH
+            langCode == "fr" -> AppLanguage.FRENCH
+            langCode == "de" -> AppLanguage.GERMAN
+            langCode == "pt" -> AppLanguage.PORTUGUESE
+            langCode == "ru" -> AppLanguage.RUSSIAN
+            langCode == "id" || langCode == "in" -> AppLanguage.INDONESIAN
+            langCode == "ja" -> AppLanguage.JAPANESE
+            langCode == "zh" -> AppLanguage.CHINESE
+            countryCode == "PK" -> AppLanguage.URDU
+            countryCode == "BD" -> AppLanguage.BENGALI
+            countryCode in setOf("AE", "SA", "QA", "KW", "EG") -> AppLanguage.ARABIC
+            countryCode in setOf("ES", "MX", "AR", "CO") -> AppLanguage.SPANISH
+            countryCode == "FR" -> AppLanguage.FRENCH
+            countryCode in setOf("DE", "AT", "CH") -> AppLanguage.GERMAN
+            countryCode in setOf("BR", "PT") -> AppLanguage.PORTUGUESE
+            countryCode == "RU" -> AppLanguage.RUSSIAN
+            countryCode == "ID" -> AppLanguage.INDONESIAN
+            countryCode == "JP" -> AppLanguage.JAPANESE
+            countryCode in setOf("CN", "TW", "HK") -> AppLanguage.CHINESE
+            else -> AppLanguage.ENGLISH
+        }
+    } else {
+        language
+    }
+    val strings = when (effective) {
+        AppLanguage.HINDI -> HindiStrings
+        AppLanguage.HINGLISH -> HinglishStrings
+        AppLanguage.URDU -> UrduStrings
+        AppLanguage.PUNJABI -> PunjabiStrings
+        AppLanguage.MARATHI -> MarathiStrings
+        AppLanguage.BENGALI -> BengaliStrings
+        AppLanguage.ARABIC -> ArabicStrings
+        AppLanguage.SPANISH -> SpanishStrings
+        AppLanguage.FRENCH -> FrenchStrings
+        AppLanguage.GERMAN -> GermanStrings
+        AppLanguage.PORTUGUESE -> PortugueseStrings
+        AppLanguage.RUSSIAN -> RussianStrings
+        AppLanguage.INDONESIAN -> IndonesianStrings
+        AppLanguage.JAPANESE -> JapaneseStrings
+        AppLanguage.CHINESE -> ChineseStrings
+        else -> EnglishStrings
+    }
+    return strings to effective.isRtl
+}
+
+val LocalAppStrings = compositionLocalOf { EnglishStrings }

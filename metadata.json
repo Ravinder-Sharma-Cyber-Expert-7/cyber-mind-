@@ -1,0 +1,6 @@
+{
+  "name": "Cyber Mind",
+  "description": "Z-Plus cyber security and AI learning academy with live Jitsi classes, multilingual UI, UPI enrollment, verified PDF certificates, AI study assistant, and real-time admin control.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

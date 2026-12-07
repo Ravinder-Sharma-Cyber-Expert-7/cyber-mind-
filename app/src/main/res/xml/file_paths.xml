@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <cache-path name="certificates" path="certificates/" />
+    <cache-path name="documents" path="documents/" />
+    <cache-path name="ai_notes" path="ai_notes/" />
+    <cache-path name="voice_notes" path="voice_notes/" />
+</paths>

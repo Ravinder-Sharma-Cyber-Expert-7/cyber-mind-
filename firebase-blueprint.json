@@ -1,0 +1,161 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private student or admin profile with PII, roll number, streak, and unlocked course ownership",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "rollNumber": { "type": "string" },
+        "name": { "type": "string" },
+        "age": { "type": "integer" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "bio": { "type": "string" },
+        "avatarBase64": { "type": "string" },
+        "languageCode": { "type": "string" },
+        "role": { "type": "string" },
+        "blocked": { "type": "boolean" },
+        "streakDays": { "type": "integer" },
+        "lastStudyDate": { "type": "string" },
+        "unlockedCourseIds": { "type": "array", "items": { "type": "string" } },
+        "completedCourseIds": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "lastActiveAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "StudentDocument": {
+      "title": "StudentDocument",
+      "description": "Private resume, notes, or assignment PDF uploaded by a student",
+      "type": "object",
+      "properties": {
+        "docId": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "docType": { "type": "string" },
+        "fileName": { "type": "string" },
+        "mimeType": { "type": "string" },
+        "fileBase64": { "type": "string" },
+        "sizeKb": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "PII-free public profile searchable in Cyber Mind Community",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "rollNumber": { "type": "string" },
+        "name": { "type": "string" },
+        "nameLower": { "type": "string" },
+        "bio": { "type": "string" },
+        "avatarBase64": { "type": "string" },
+        "streakDays": { "type": "integer" },
+        "completedCount": { "type": "integer" },
+        "visibility": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Instagram-style student study feed post with photo, topic badge, and likes",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorRollNumber": { "type": "string" },
+        "authorAvatarBase64": { "type": "string" },
+        "content": { "type": "string" },
+        "imageBase64": { "type": "string" },
+        "topicTag": { "type": "string" },
+        "likedByUserIds": { "type": "array", "items": { "type": "string" } },
+        "visibility": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Real-time comment on a community study post",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorRollNumber": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "GlobalChatMessage": {
+      "title": "GlobalChatMessage",
+      "description": "Real-time all-student global chat message supporting text, images, PDFs, voice notes, and AI bot replies",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "triggeredByUid": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderRollNumber": { "type": "string" },
+        "senderAvatarBase64": { "type": "string" },
+        "aiBot": { "type": "boolean" },
+        "botModelLabel": { "type": "string" },
+        "messageType": { "type": "string" },
+        "text": { "type": "string" },
+        "attachmentName": { "type": "string" },
+        "attachmentMime": { "type": "string" },
+        "attachmentBase64": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "PaymentRequest": {
+      "title": "PaymentRequest",
+      "description": "UPI ₹4,999 course purchase request with 12-digit UTR and student verification details",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "studentRollNumber": { "type": "string" },
+        "studentPhone": { "type": "string" },
+        "studentEmail": { "type": "string" },
+        "courseId": { "type": "string" },
+        "courseTitle": { "type": "string" },
+        "amountInr": { "type": "integer" },
+        "utrNumber": { "type": "string" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Live UPI ID (ravindershrma1@nyes), WhatsApp number, and daily cyber tip managed in Admin Vault",
+      "type": "object",
+      "properties": {
+        "upiId": { "type": "string" },
+        "payeeName": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "dailyTip": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "UserProfile", "description": "Private user account with Roll Number" },
+    "/users/{userId}/progress/{courseId}": { "schema": "CourseProgress", "description": "Course lesson & quiz progress" },
+    "/users/{userId}/documents/{docId}": { "schema": "StudentDocument", "description": "Student private resume & document vault" },
+    "/public_profiles/{userId}": { "schema": "PublicProfile", "description": "PII-free searchable community profile" },
+    "/courses/{courseId}": { "schema": "CourseEntity", "description": "Admin-managed courses" },
+    "/announcements/{announcementId}": { "schema": "Announcement", "description": "Live home updates" },
+    "/live_state/{stateId}": { "schema": "LiveState", "description": "Live class & broadcast state" },
+    "/live_sessions/{sessionId}/attendees/{userId}": { "schema": "LiveAttendee", "description": "Live class attendance" },
+    "/live_sessions/{sessionId}/messages/{messageId}": { "schema": "LiveMessage", "description": "Live class doubt chat" },
+    "/payment_requests/{requestId}": { "schema": "PaymentRequest", "description": "UPI UTR verification queue" },
+    "/course_requests/{requestId}": { "schema": "CourseRequest", "description": "Student course requests" },
+    "/community_posts/{postId}": { "schema": "CommunityPost", "description": "Instagram-style student study feed" },
+    "/community_posts/{postId}/comments/{commentId}": { "schema": "PostComment", "description": "Comments on study feed posts" },
+    "/global_chat/{messageId}": { "schema": "GlobalChatMessage", "description": "Real-time global student & AI bot chat" },
+    "/app_config/{configId}": { "schema": "AppConfig", "description": "Live UPI ID and global app config" }
+  }
+}
