@@ -12,7 +12,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,22 +27,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -55,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,14 +69,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.example.ai.AiBotPersona
-import com.example.ai.AiModelOption
+import com.example.data.DmThread
 import com.example.data.GlobalChatMessage
+import com.example.data.PublicProfile
 import com.example.data.UserProfile
 import com.example.ui.components.CyberAvatar
 import com.example.ui.components.CyberBadge
 import com.example.ui.components.rememberDecodedBitmap
-import kotlinx.coroutines.launch
 import com.example.ui.theme.AlertCrimson
 import com.example.ui.theme.CyberBorder
 import com.example.ui.theme.CyberSurface
@@ -87,19 +86,28 @@ import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.VipGold
 import com.example.utils.CyberUtils
+import kotlinx.coroutines.launch
 import java.io.File
 
+/**
+ * Pure Real-Time Student & Mentor Group Chat (100% Human-to-Human — ZERO AI Bots mixed in).
+ * Dedicated Gemini AI & ChatGPT Helpdesk lives in its own separate AI Studio screen.
+ */
 @Composable
 fun GlobalStudentChatSection(
     profile: UserProfile,
     messages: List<GlobalChatMessage>,
-    aiReplying: Boolean,
-    languageCode: String,
     isAdmin: Boolean,
-    onSendText: (String, Boolean, AiBotPersona, AiModelOption, () -> Unit) -> Unit,
+    showDirectDmToggle: Boolean = false,
+    dmThreads: List<DmThread> = emptyList(),
+    publicProfiles: List<PublicProfile> = emptyList(),
+    onOpenDm: (PublicProfile) -> Unit = {},
+    onOpenStudentProfile: (PublicProfile) -> Unit = {},
+    onSendText: (String, () -> Unit) -> Unit,
     onSendAttachment: (type: String, caption: String, name: String, mime: String, base64: String) -> Unit,
     onDeleteMessage: (String) -> Unit,
     onJumpToLiveCall: () -> Unit,
+    onOpenAiHelpdesk: () -> Unit = {},
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -107,9 +115,15 @@ fun GlobalStudentChatSection(
     val listState = rememberLazyListState()
 
     var input by remember { mutableStateOf("") }
-    var askAiEnabled by remember { mutableStateOf(false) }
-    var selectedBot by remember { mutableStateOf(AiBotPersona.RADHA_CYBER_AI) }
-    var selectedModel by remember { mutableStateOf(AiModelOption.GEMINI_4_HYDROGEN) }
+    var chatSubMode by remember { mutableIntStateOf(0) } // 0 = Squad Group, 1 = Direct 1-to-1 DMs
+    val profilesById = remember(publicProfiles) {
+        publicProfiles.associateBy { it.userId.ifBlank { it.id } }
+    }
+
+    // Filter out any legacy AI bot messages so Student Chat stays 100% pure human conversation
+    val humanMessages = remember(messages) {
+        messages.filter { !it.aiBot }
+    }
 
     // Voice recorder & playback state
     var isRecording by remember { mutableStateOf(false) }
@@ -225,9 +239,9 @@ fun GlobalStudentChatSection(
         }
     }
 
-    LaunchedEffect(messages.size) {
-        if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.size - 1)
+    LaunchedEffect(humanMessages.size) {
+        if (humanMessages.isNotEmpty()) {
+            listState.animateScrollToItem(humanMessages.size - 1)
         }
     }
 
@@ -236,66 +250,103 @@ fun GlobalStudentChatSection(
             .fillMaxSize()
             .background(ObsidianVoid)
     ) {
-        // AI Bot Controls + Live Call Shortcut Strip
+        // Pure Human Student Room Header Strip
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(CyberSurface)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            FilterChip(
-                selected = askAiEnabled,
-                onClick = { askAiEnabled = !askAiEnabled },
-                label = { Text(if (askAiEnabled) "AI Auto-Reply: ON" else "Ask AI Bot", style = MaterialTheme.typography.labelSmall) },
-                leadingIcon = { Icon(Icons.Filled.SmartToy, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                modifier = Modifier.testTag("global_chat_ai_toggle"),
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MatrixGreen.copy(alpha = 0.24f),
-                    selectedLabelColor = MatrixGreen
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(Icons.Filled.Groups, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(20.dp))
+                Column {
+                    Text(
+                        text = "STUDENT SQUAD CHAT",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = NeonCyan,
+                        fontFamily = MonoFontFamily,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Direct student & mentor chat • Photos, PDFs & Voice",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(
+                    selected = false,
+                    onClick = onOpenAiHelpdesk,
+                    label = { Text("AI Help", style = MaterialTheme.typography.labelSmall, color = VipGold) },
+                    leadingIcon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = VipGold, modifier = Modifier.size(14.dp)) },
+                    modifier = Modifier.testTag("chat_open_separate_ai_button"),
+                    colors = FilterChipDefaults.filterChipColors(containerColor = VipGold.copy(alpha = 0.12f))
                 )
-            )
-            FilterChip(
-                selected = selectedBot == AiBotPersona.RADHA_CYBER_AI,
-                onClick = { selectedBot = AiBotPersona.RADHA_CYBER_AI },
-                label = { Text("Radha AI", style = MaterialTheme.typography.labelSmall) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = NeonCyan.copy(alpha = 0.2f),
-                    selectedLabelColor = NeonCyan
+                FilterChip(
+                    selected = false,
+                    onClick = onJumpToLiveCall,
+                    label = { Text("Live", style = MaterialTheme.typography.labelSmall, color = MatrixGreen) },
+                    leadingIcon = { Icon(Icons.Filled.Call, contentDescription = null, tint = MatrixGreen, modifier = Modifier.size(14.dp)) },
+                    modifier = Modifier.testTag("chat_jump_live_button")
                 )
-            )
-            FilterChip(
-                selected = selectedBot == AiBotPersona.MAYRA_DEV_AI,
-                onClick = { selectedBot = AiBotPersona.MAYRA_DEV_AI },
-                label = { Text("Mayra AI", style = MaterialTheme.typography.labelSmall) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = NeonCyan.copy(alpha = 0.2f),
-                    selectedLabelColor = NeonCyan
+            }
+        }
+
+        if (showDirectDmToggle) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(CyberSurface.copy(alpha = 0.85f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = chatSubMode == 0,
+                    onClick = { chatSubMode = 0 },
+                    label = { Text("Squad Group", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) },
+                    leadingIcon = { Icon(Icons.Filled.Groups, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    modifier = Modifier.weight(1f).testTag("chat_mode_squad_group"),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = NeonCyan.copy(alpha = 0.22f),
+                        selectedLabelColor = NeonCyan,
+                        selectedLeadingIconColor = NeonCyan
+                    )
                 )
-            )
-            FilterChip(
-                selected = selectedModel == AiModelOption.CHATGPT_4O_MINI,
-                onClick = {
-                    selectedModel = if (selectedModel.isOpenAi) {
-                        AiModelOption.GEMINI_4_HYDROGEN
-                    } else {
-                        AiModelOption.CHATGPT_4O_MINI
-                    }
-                },
-                label = { Text(if (selectedModel.isOpenAi) "ChatGPT" else "Gemini 4", style = MaterialTheme.typography.labelSmall) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = VipGold.copy(alpha = 0.2f),
-                    selectedLabelColor = VipGold
+                FilterChip(
+                    selected = chatSubMode == 1,
+                    onClick = { chatSubMode = 1 },
+                    label = {
+                        val suffix = if (dmThreads.isNotEmpty()) " (${dmThreads.size})" else ""
+                        Text("Direct DMs$suffix", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    },
+                    leadingIcon = { Icon(Icons.Filled.MailOutline, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    modifier = Modifier.weight(1f).testTag("chat_mode_direct_dms"),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = VipGold.copy(alpha = 0.22f),
+                        selectedLabelColor = VipGold,
+                        selectedLeadingIconColor = VipGold
+                    )
                 )
-            )
-            FilterChip(
-                selected = false,
-                onClick = onJumpToLiveCall,
-                label = { Text("Live Call", style = MaterialTheme.typography.labelSmall, color = MatrixGreen) },
-                leadingIcon = { Icon(Icons.Filled.Call, contentDescription = null, tint = MatrixGreen, modifier = Modifier.size(16.dp)) }
-            )
+            }
+        }
+
+        if (showDirectDmToggle && chatSubMode == 1) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                DirectMessagesInboxSection(
+                    currentProfile = profile,
+                    dmThreads = dmThreads,
+                    publicProfiles = publicProfiles,
+                    onOpenDm = onOpenDm,
+                    onOpenStudentProfile = onOpenStudentProfile
+                )
+            }
+            return@Column
         }
 
         // Messages List
@@ -307,7 +358,7 @@ fun GlobalStudentChatSection(
             contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            if (messages.isEmpty()) {
+            if (humanMessages.isEmpty()) {
                 item {
                     Box(
                         modifier = Modifier
@@ -316,7 +367,7 @@ fun GlobalStudentChatSection(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Global Cyber Mind Study Room is live! Say hi, share study photos/PDFs/voice notes, or tag @ai / @radha / @mayra for instant AI answers.",
+                            text = "Student Squad Chat is live! Message classmates & Ravinder Sir directly, or share study photos, PDFs, and voice notes.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -324,19 +375,11 @@ fun GlobalStudentChatSection(
                 }
             }
 
-            items(messages, key = { it.id }) { msg ->
-                val isMine = !msg.aiBot && msg.senderId == profile.userId
+            items(humanMessages, key = { it.id }) { msg ->
+                val isMine = msg.senderId == profile.userId
                 val bubbleAlign = if (isMine) Alignment.End else Alignment.Start
-                val bubbleBg = when {
-                    msg.aiBot -> MatrixGreen.copy(alpha = 0.14f)
-                    isMine -> NeonCyan.copy(alpha = 0.18f)
-                    else -> CyberSurfaceElevated
-                }
-                val bubbleBorder = when {
-                    msg.aiBot -> MatrixGreen.copy(alpha = 0.6f)
-                    isMine -> NeonCyan.copy(alpha = 0.55f)
-                    else -> CyberBorder
-                }
+                val bubbleBg = if (isMine) NeonCyan.copy(alpha = 0.16f) else CyberSurfaceElevated
+                val bubbleBorder = if (isMine) NeonCyan.copy(alpha = 0.55f) else CyberBorder
 
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -345,20 +388,33 @@ fun GlobalStudentChatSection(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(bottom = 3.dp)
+                        modifier = Modifier
+                            .padding(bottom = 3.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(enabled = !isMine && msg.senderId.isNotBlank()) {
+                                val resolved = profilesById[msg.senderId] ?: PublicProfile(
+                                    id = msg.senderId,
+                                    userId = msg.senderId,
+                                    name = msg.senderName.ifBlank { "Student" },
+                                    rollNumber = msg.senderRollNumber,
+                                    avatarBase64 = msg.senderAvatarBase64
+                                )
+                                onOpenStudentProfile(resolved)
+                            }
+                            .padding(horizontal = 2.dp, vertical = 1.dp)
                     ) {
                         if (!isMine) {
                             CyberAvatar(
                                 name = msg.senderName,
                                 avatarBase64 = msg.senderAvatarBase64,
                                 size = 24.dp,
-                                borderColor = if (msg.aiBot) MatrixGreen else NeonCyan
+                                borderColor = NeonCyan
                             )
                         }
                         Text(
                             text = msg.senderName,
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (msg.aiBot) MatrixGreen else NeonCyan,
+                            color = if (isMine) VipGold else NeonCyan,
                             fontWeight = FontWeight.Bold
                         )
                         if (msg.senderRollNumber.isNotBlank()) {
@@ -369,10 +425,7 @@ fun GlobalStudentChatSection(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        if (msg.aiBot && msg.botModelLabel.isNotBlank()) {
-                            CyberBadge(text = msg.botModelLabel, color = VipGold)
-                        }
-                        if (isMine || isAdmin || msg.triggeredByUid == profile.userId) {
+                        if (isMine || isAdmin) {
                             Icon(
                                 imageVector = Icons.Filled.Delete,
                                 contentDescription = "Delete Message",
@@ -391,7 +444,6 @@ fun GlobalStudentChatSection(
                             .border(1.dp, bubbleBorder, RoundedCornerShape(16.dp))
                             .padding(11.dp)
                     ) {
-                        // Photo attachment
                         if (msg.messageType == "IMAGE" && msg.attachmentBase64.isNotBlank()) {
                             val bmp = rememberDecodedBitmap(msg.attachmentBase64)
                             if (bmp != null) {
@@ -408,7 +460,6 @@ fun GlobalStudentChatSection(
                             }
                         }
 
-                        // PDF / Document attachment
                         if (msg.messageType == "PDF" && msg.attachmentBase64.isNotBlank()) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -445,7 +496,6 @@ fun GlobalStudentChatSection(
                             Spacer(Modifier.height(6.dp))
                         }
 
-                        // Voice Note attachment
                         if (msg.messageType == "VOICE" && msg.attachmentBase64.isNotBlank()) {
                             val isPlaying = playingMsgId == msg.id
                             Row(
@@ -504,26 +554,9 @@ fun GlobalStudentChatSection(
                     }
                 }
             }
-
-            if (aiReplying) {
-                item {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.padding(6.dp)
-                    ) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MatrixGreen)
-                        Text(
-                            text = "${selectedBot.displayName} is replying to Global Chat...",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MatrixGreen
-                        )
-                    }
-                }
-            }
         }
 
-        // Rich Media + Text Composer
+        // Rich Media + Text Composer (Pure Human Chat)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -577,7 +610,7 @@ fun GlobalStudentChatSection(
                     onValueChange = { input = it.take(1500) },
                     placeholder = {
                         Text(
-                            text = if (askAiEnabled) "Ask ${selectedBot.displayName}..." else "Message all students or @ai...",
+                            text = "Message students & mentor...",
                             style = MaterialTheme.typography.bodySmall
                         )
                     },
@@ -591,7 +624,7 @@ fun GlobalStudentChatSection(
                 IconButton(
                     onClick = {
                         if (input.isNotBlank()) {
-                            onSendText(input, askAiEnabled, selectedBot, selectedModel) {
+                            onSendText(input) {
                                 input = ""
                             }
                         }

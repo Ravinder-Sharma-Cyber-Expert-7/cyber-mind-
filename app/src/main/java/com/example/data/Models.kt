@@ -13,18 +13,27 @@ data class UserProfile(
     val userId: String = "",
     val rollNumber: String = "",
     val name: String = "",
+    val username: String = "",
     val age: Int = 18,
     val email: String = "",
     val phone: String = "",
     val bio: String = "",
+    val websiteUrl: String = "",
+    val skills: List<String> = emptyList(),
     val avatarBase64: String = "",
     val languageCode: String = "system",
     val role: String = "student",
     val blocked: Boolean = false,
+    val onlineNow: Boolean = false,
     val streakDays: Int = 1,
     val lastStudyDate: String = "",
+    val studyDates: List<String> = emptyList(),
+    val xpPoints: Int = 0,
+    val focusMinutes: Int = 0,
     val unlockedCourseIds: List<String> = emptyList(),
     val completedCourseIds: List<String> = emptyList(),
+    val followerIds: List<String> = emptyList(),
+    val followingIds: List<String> = emptyList(),
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null,
     @ServerTimestamp val lastActiveAt: Timestamp? = null
@@ -37,13 +46,38 @@ data class PublicProfile(
     val userId: String = "",
     val rollNumber: String = "",
     val name: String = "",
+    val username: String = "",
     val nameLower: String = "",
     val bio: String = "",
+    val websiteUrl: String = "",
+    val skills: List<String> = emptyList(),
     val avatarBase64: String = "",
+    val onlineNow: Boolean = false,
+    val dayLevel: Int = 1,
+    val xpPoints: Int = 0,
+    val focusMinutes: Int = 0,
     val streakDays: Int = 1,
     val completedCount: Int = 0,
+    val followerIds: List<String> = emptyList(),
+    val followingIds: List<String> = emptyList(),
     val visibility: String = "public",
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    @ServerTimestamp val updatedAt: Timestamp? = null,
+    @ServerTimestamp val lastActiveAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class YouTubeVideoItem(
+    @DocumentId val id: String = "",
+    val videoId: String = "",
+    val youtubeUrl: String = "",
+    val thumbnailUrl: String = "",
+    val title: String = "",
+    val description: String = "",
+    val category: String = "Cyber Security",
+    val active: Boolean = true,
+    val authorName: String = "Ravinder Shrma",
+    @ServerTimestamp val createdAt: Timestamp? = null
 )
 
 @Keep
@@ -111,6 +145,7 @@ data class LiveState(
     val sessionId: String = "",
     val title: String = "Cyber Mind Live Masterclass",
     val roomName: String = "",
+    val customRoomUrl: String = "",
     val hostName: String = "Ravinder Shrma",
     val broadcastText: String = "",
     val broadcastId: String = "",
@@ -228,6 +263,79 @@ data class AppConfig(
     val whatsappNumber: String = "917505615539",
     val dailyTip: String = "Always verify SSL/TLS certificate chains and enable hardware-backed 2FA on critical admin accounts.",
     @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class DeviceInstall(
+    @DocumentId val id: String = "",
+    val deviceId: String = "",
+    val deviceModel: String = "",
+    val androidVersion: String = "",
+    val appVersion: String = "",
+    val enrolled: Boolean = false,
+    val studentId: String = "",
+    val studentName: String = "",
+    val studentRollNumber: String = "",
+    val onlineNow: Boolean = false,
+    @ServerTimestamp val firstInstalledAt: Timestamp? = null,
+    @ServerTimestamp val lastOpenedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class DmThread(
+    @DocumentId val id: String = "",
+    val threadId: String = "",
+    val participantIds: List<String> = emptyList(),
+    val userAId: String = "",
+    val userAName: String = "",
+    val userARoll: String = "",
+    val userAAvatar: String = "",
+    val userBId: String = "",
+    val userBName: String = "",
+    val userBRoll: String = "",
+    val userBAvatar: String = "",
+    val lastMessageText: String = "",
+    val lastSenderId: String = "",
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class DmMessage(
+    @DocumentId val id: String = "",
+    val threadId: String = "",
+    val senderId: String = "",
+    val senderName: String = "",
+    val text: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+data class CloudDiagnosticResult(
+    val connected: Boolean,
+    val latencyMs: Long,
+    val serverStudentCount: Int,
+    val serverDeviceCount: Int,
+    val databaseId: String,
+    val errorMessage: String? = null,
+    val checkedAtMs: Long = System.currentTimeMillis()
+)
+
+data class QuickNoteItem(
+    val id: String,
+    val title: String,
+    val content: String,
+    val tag: String = "NOTE",
+    val updatedAtMs: Long = System.currentTimeMillis()
+)
+
+data class FlashcardItem(
+    val id: String,
+    val category: String,
+    val frontQuestion: String,
+    val backAnswer: String,
+    val commandHint: String = ""
 )
 
 data class LessonModule(

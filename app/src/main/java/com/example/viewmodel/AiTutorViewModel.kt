@@ -3,7 +3,7 @@ package com.example.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.ai.AiBotPersona
+import com.example.ai.AiHealthResult
 import com.example.ai.AiModelOption
 import com.example.ai.DualAiRouter
 import kotlinx.coroutines.CancellationException
@@ -19,8 +19,7 @@ data class TutorMessage(
     val id: String,
     val fromUser: Boolean,
     val text: String,
-    val botName: String = "Radha Cyber AI",
-    val modelLabel: String = "Gemini 4 Hydrogen"
+    val modelLabel: String = "Gemini AI (Pro)"
 )
 
 sealed interface TutorStreamState {
@@ -35,34 +34,30 @@ class AiTutorViewModel : ViewModel() {
     private val _selectedModel = MutableStateFlow(AiModelOption.GEMINI_4_HYDROGEN)
     val selectedModel: StateFlow<AiModelOption> = _selectedModel.asStateFlow()
 
-    private val _selectedPersona = MutableStateFlow(AiBotPersona.RADHA_CYBER_AI)
-    val selectedPersona: StateFlow<AiBotPersona> = _selectedPersona.asStateFlow()
-
     val isOpenAiConfigured: Boolean
         get() = DualAiRouter.isOpenAiConfigured()
 
-    private val _messages = MutableStateFlow<List<TutorMessage>>(
-        listOf(
-            TutorMessage(
-                id = "welcome",
-                fromUser = false,
-                text = "Welcome to Cyber Mind Dual-AI Hub! Switch freely between Gemini 4 Hydrogen, Gemini 3.8 Flash, Gemini 3.5 Lite, and ChatGPT 4o — with both Radha Cyber AI (Ethical Hacking & Security) and Mayra Dev AI (Coding, Notes & Assignments). Ask in Hindi, English, Hinglish, or any language!",
-                botName = AiBotPersona.RADHA_CYBER_AI.displayName,
-                modelLabel = AiModelOption.GEMINI_4_HYDROGEN.label
-            )
-        )
+    private fun welcomeMessage() = TutorMessage(
+        id = "welcome",
+        fromUser = false,
+        text = "Welcome to Cyber Mind AI Helpdesk! Switch cleanly between Gemini AI (Pro / Fast / Lite) and ChatGPT (4o / 4o-mini). Ask any Cyber Security, Ethical Hacking lab, Python, Kotlin, Web Dev, or Exam Prep question in Hindi, English, Hinglish, or any language!",
+        modelLabel = AiModelOption.GEMINI_4_HYDROGEN.label
     )
+
+    private val _messages = MutableStateFlow<List<TutorMessage>>(listOf(welcomeMessage()))
     val messages: StateFlow<List<TutorMessage>> = _messages.asStateFlow()
 
     private val _streamState = MutableStateFlow<TutorStreamState>(TutorStreamState.Idle)
     val streamState: StateFlow<TutorStreamState> = _streamState.asStateFlow()
 
+    private val _healthResult = MutableStateFlow<AiHealthResult?>(null)
+    val healthResult: StateFlow<AiHealthResult?> = _healthResult.asStateFlow()
+
+    private val _isTestingHealth = MutableStateFlow(false)
+    val isTestingHealth: StateFlow<Boolean> = _isTestingHealth.asStateFlow()
+
     fun selectModel(option: AiModelOption) {
         _selectedModel.value = option
-    }
-
-    fun selectPersona(persona: AiBotPersona) {
-        _selectedPersona.value = persona
     }
 
     fun askQuestion(question: String, languageCode: String) {
@@ -70,19 +65,45 @@ class AiTutorViewModel : ViewModel() {
         if (clean.isEmpty() || _streamState.value is TutorStreamState.Loading || _streamState.value is TutorStreamState.Streaming) {
             return
         }
-        val activeModel = _selectedModel.value
-        val activePersona = _selectedPersona.value
+        val historySnapshot = _messages.value
+            .filter { it.id != "welcome" }
+            .takeLast(8)
+            .map { it.fromUser to it.text }
         val userMsg = TutorMessage("u_${System.currentTimeMillis()}", true, clean)
-        val historySnapshot = _messages.value.takeLast(8).map { it.fromUser to it.text }
         _messages.value = _messages.value + userMsg
+        executeAiRequest(clean, languageCode, historySnapshot)
+    }
+
+    fun retryLastQuestion(languageCode: String) {
+        if (_streamState.value is TutorStreamState.Loading || _streamState.value is TutorStreamState.Streaming) {
+            return
+        }
+        val currentMessages = _messages.value
+        val lastUserIdx = currentMessages.indexOfLast { it.fromUser }
+        if (lastUserIdx == -1) return
+        val lastQuestion = currentMessages[lastUserIdx].text.trim()
+        if (lastQuestion.isEmpty()) return
+        val historyBeforeLast = currentMessages
+            .take(lastUserIdx)
+            .filter { it.id != "welcome" }
+            .takeLast(8)
+            .map { it.fromUser to it.text }
+        executeAiRequest(lastQuestion, languageCode, historyBeforeLast)
+    }
+
+    private fun executeAiRequest(
+        cleanPrompt: String,
+        languageCode: String,
+        historySnapshot: List<Pair<Boolean, String>>
+    ) {
+        val activeModel = _selectedModel.value
         _streamState.value = TutorStreamState.Loading
 
         viewModelScope.launch {
             try {
                 val reply = DualAiRouter.generateReply(
-                    prompt = clean,
+                    prompt = cleanPrompt,
                     modelOption = activeModel,
-                    persona = activePersona,
                     languageCode = languageCode,
                     history = historySnapshot,
                     onStreamChunk = { partial ->
@@ -94,16 +115,15 @@ class AiTutorViewModel : ViewModel() {
                         id = "a_${System.currentTimeMillis()}",
                         fromUser = false,
                         text = reply.trim(),
-                        botName = activePersona.displayName,
                         modelLabel = activeModel.label
                     )
                     _streamState.value = TutorStreamState.Idle
                 } else {
-                    _streamState.value = TutorStreamState.Error("AI returned an empty response. Please try again.")
+                    _streamState.value = TutorStreamState.Error("AI returned an empty response. Tap Retry or Test AI.")
                 }
             } catch (e: TimeoutCancellationException) {
                 Log.e(AI_TAG, "AI tutor timed out after fallback", e)
-                _streamState.value = TutorStreamState.Error("Request timed out. Please check your connection and try again.")
+                _streamState.value = TutorStreamState.Error("Request timed out. Please check your internet connection and tap Retry.")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -111,6 +131,42 @@ class AiTutorViewModel : ViewModel() {
                 _streamState.value = TutorStreamState.Error(e.localizedMessage ?: "AI request failed.")
             }
         }
+    }
+
+    fun runAiHealthCheck() {
+        if (_isTestingHealth.value) return
+        _isTestingHealth.value = true
+        viewModelScope.launch {
+            try {
+                _healthResult.value = DualAiRouter.runAiHealthCheck()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(AI_TAG, "AI health check failed unexpectedly", e)
+                _healthResult.value = AiHealthResult(
+                    ok = false,
+                    appCheckProvider = "Unknown",
+                    appCheckTokenOk = false,
+                    latencyMs = 0L,
+                    summary = "AI Health Check error",
+                    errorDetail = e.localizedMessage ?: e.javaClass.simpleName
+                )
+            } finally {
+                _isTestingHealth.value = false
+            }
+        }
+    }
+
+    fun dismissHealthResult() {
+        _healthResult.value = null
+    }
+
+    fun resetChat() {
+        if (_streamState.value is TutorStreamState.Loading || _streamState.value is TutorStreamState.Streaming) {
+            return
+        }
+        _messages.value = listOf(welcomeMessage())
+        _streamState.value = TutorStreamState.Idle
     }
 
     fun clearError() {

@@ -36,8 +36,10 @@ import com.example.R
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
+import com.google.firebase.Timestamp
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
@@ -436,7 +438,7 @@ object CyberUtils {
     fun clearTempCache(context: Context): Long {
         bitmapCache.evictAll()
         val before = calculateCacheSizeKb(context)
-        listOf("certificates", "documents", "voice_notes", "ai_notes").forEach { sub ->
+        listOf("certificates", "documents", "voice_notes", "ai_notes", "shared_apk").forEach { sub ->
             runCatching { File(context.cacheDir, sub).deleteRecursively() }
         }
         return (before - calculateCacheSizeKb(context)).coerceAtLeast(0L)
@@ -704,6 +706,179 @@ object CyberUtils {
             NotificationManagerCompat.from(context).notify(notificationId, builder.build())
         } catch (e: Exception) {
             Log.e("CyberUtils", "Notification failed", e)
+        }
+    }
+
+    /**
+     * Day-Based Student Leveling: Day 1 = Level 1, Day 6 = Level 6, Day 30 = Level 30.
+     */
+    fun calculateDayLevel(createdAt: Timestamp?, nowMs: Long = System.currentTimeMillis()): Int {
+        val createdMs = createdAt?.toDate()?.time ?: return 1
+        val diffMs = (nowMs - createdMs).coerceAtLeast(0L)
+        val daysElapsed = (diffMs / 86_400_000L).toInt()
+        return (daysElapsed + 1).coerceIn(1, 10000)
+    }
+
+    fun hoursUntilNextLevel(createdAt: Timestamp?, nowMs: Long = System.currentTimeMillis()): Int {
+        val createdMs = createdAt?.toDate()?.time ?: return 24
+        val diffMs = (nowMs - createdMs).coerceAtLeast(0L)
+        val remMs = 86_400_000L - (diffMs % 86_400_000L)
+        return ((remMs / 3_600_000L).toInt()).coerceIn(1, 24)
+    }
+
+    fun dayLevelProgressFraction(createdAt: Timestamp?, nowMs: Long = System.currentTimeMillis()): Float {
+        val createdMs = createdAt?.toDate()?.time ?: return 0.1f
+        val diffMs = (nowMs - createdMs).coerceAtLeast(0L)
+        return ((diffMs % 86_400_000L).toFloat() / 86_400_000f).coerceIn(0.05f, 1f)
+    }
+
+    fun levelRankTitle(level: Int): String = when {
+        level >= 60 -> "Grandmaster"
+        level >= 30 -> "Elite Legend"
+        level >= 15 -> "Cyber Vanguard"
+        level >= 7 -> "Specialist"
+        level >= 4 -> "Explorer"
+        else -> "Rising Cadet"
+    }
+
+    fun isStudentOnlineLive(
+        onlineNow: Boolean,
+        lastActiveAt: Timestamp?,
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        if (!onlineNow) return false
+        val lastMs = lastActiveAt?.toDate()?.time ?: return false
+        return (nowMs - lastMs) <= 120_000L
+    }
+
+    fun formatLastSeen(lastActiveAt: Timestamp?, nowMs: Long = System.currentTimeMillis()): String {
+        val lastMs = lastActiveAt?.toDate()?.time ?: return "Recently"
+        val diffSec = ((nowMs - lastMs) / 1000L).coerceAtLeast(0L)
+        return when {
+            diffSec < 60 -> "Just now"
+            diffSec < 3600 -> "${diffSec / 60}m ago"
+            diffSec < 86400 -> "${diffSec / 3600}h ago"
+            else -> "${diffSec / 86400}d ago"
+        }
+    }
+
+    fun extractYouTubeVideoId(rawUrl: String): String? {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isBlank()) return null
+        val patterns = listOf(
+            Regex("(?:youtube\\.com/watch\\?(?:.*&)?v=)([a-zA-Z0-9_-]{11})"),
+            Regex("(?:youtu\\.be/)([a-zA-Z0-9_-]{11})"),
+            Regex("(?:youtube\\.com/shorts/)([a-zA-Z0-9_-]{11})"),
+            Regex("(?:youtube\\.com/live/)([a-zA-Z0-9_-]{11})"),
+            Regex("(?:youtube\\.com/embed/)([a-zA-Z0-9_-]{11})")
+        )
+        for (pattern in patterns) {
+            val match = pattern.find(trimmed)
+            if (match != null && match.groupValues.size > 1) {
+                return match.groupValues[1]
+            }
+        }
+        return if (Regex("^[a-zA-Z0-9_-]{11}$").matches(trimmed)) trimmed else null
+    }
+
+    fun youtubeThumbnailUrl(videoId: String): String =
+        "https://img.youtube.com/vi/$videoId/hqdefault.jpg"
+
+    fun youtubeWatchUrl(videoId: String): String =
+        "https://www.youtube.com/watch?v=$videoId"
+
+    fun youtubeEmbedUrl(videoId: String): String =
+        "https://www.youtube.com/embed/$videoId?autoplay=1&rel=0&modestbranding=1"
+
+    fun buildDefaultUsername(name: String, rollNumber: String): String {
+        val cleanName = name.lowercase(Locale.US)
+            .replace(Regex("[^a-z0-9]+"), "_")
+            .trim('_')
+            .take(18)
+            .ifBlank { "student" }
+        val suffix = rollNumber.filter { it.isDigit() }.takeLast(4).ifBlank { "2026" }
+        return "${cleanName}_$suffix"
+    }
+
+    /**
+     * Play-Policy-Safe Direct APK Sharing via FileProvider (zero storage/install permissions).
+     */
+    suspend fun shareInstalledAppApkAsync(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val sourceApk = File(context.applicationInfo.sourceDir)
+            if (!sourceApk.exists()) {
+                return@withContext Result.failure(IllegalStateException("App APK source not accessible on this device."))
+            }
+            val outDir = File(context.cacheDir, "shared_apk").apply { mkdirs() }
+            val outFile = File(outDir, "CyberMind_Academy.apk")
+            FileInputStream(sourceApk).use { input ->
+                FileOutputStream(outFile).use { output ->
+                    input.copyTo(output, bufferSize = 32 * 1024)
+                }
+            }
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                outFile
+            )
+            withContext(Dispatchers.Main) {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "application/vnd.android.package-archive"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    putExtra(Intent.EXTRA_SUBJECT, "Cyber Mind Academy App (APK)")
+                    putExtra(
+                        Intent.EXTRA_TEXT,
+                        "Install Cyber Mind Academy by Ravinder Sharma — Free AI & Cyber Security Courses, Live Classes, Pomodoro XP Studio & More!"
+                    )
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                val chooser = Intent.createChooser(shareIntent, "Share Cyber Mind APK").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(chooser)
+            }
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Log.e("CyberUtils", "APK share failed", e)
+            Result.failure(e)
+        }
+    }
+
+    fun shareAppInviteLink(
+        context: Context,
+        studentName: String,
+        rollNumber: String,
+        dayLevel: Int
+    ) {
+        try {
+            val senderLine = if (studentName.isNotBlank()) {
+                "Invited by: $studentName (${rollNumber.ifBlank { "Member" }} • Level $dayLevel)"
+            } else {
+                "Join Cyber Mind Academy"
+            }
+            val inviteBody = """
+                *Cyber Mind Academy — Founded by Ravinder Sharma*
+                Learn Ethical Hacking, AI Engineering, Python, Linux & Live Masterclasses with Verified Certificates!
+
+                • Free AI & Cyber Security Starter Courses
+                • Live Interactive Classes & Video Hub
+                • Daily Day-Based Leveling, Pomodoro XP & Live Leaderboard
+                • Gemini AI & ChatGPT Study Helpdesk
+
+                $senderLine
+                Ask Ravinder Sir on WhatsApp for latest APK & batch access: https://wa.me/$DEFAULT_WHATSAPP_NUMBER
+            """.trimIndent()
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_SUBJECT, "Join Cyber Mind Academy")
+                putExtra(Intent.EXTRA_TEXT, inviteBody)
+            }
+            val chooser = Intent.createChooser(intent, "Share Cyber Mind Invite").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+        } catch (e: Exception) {
+            Log.e("CyberUtils", "Invite share failed", e)
         }
     }
 }

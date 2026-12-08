@@ -2,10 +2,12 @@ package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -93,10 +95,21 @@ fun CyberGlassCard(
             )
         )
     }
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .vipPressMotion(interactionSource, pressedScale = 0.975f)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = LocalIndication.current,
+                            onClick = onClick
+                        )
+                } else Modifier
+            ),
         shape = RoundedCornerShape(20.dp),
         color = Color.Transparent,
         border = BorderStroke(1.dp, borderBrush)
@@ -362,7 +375,7 @@ fun FounderVipSection(modifier: Modifier = Modifier) {
             icon = Icons.Filled.Memory,
             tint = NeonCyan,
             title = "मुख्य प्रोजेक्ट्स",
-            body = "कस्टम AI असिस्टेंट्स (Radha AI, Mayra 0.9, CYBER-REVO AI), Python, Java, वेब/ऐप डेवलपमेंट और साइबर सिक्योरिटी टूल्स।"
+            body = "कस्टम AI असिस्टेंट्स (Gemini AI, ChatGPT, CYBER-REVO AI), Python, Java, वेब/ऐप डेवलपमेंट और साइबर सिक्योरिटी टूल्स।"
         )
 
         Spacer(Modifier.height(14.dp))

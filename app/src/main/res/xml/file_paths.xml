@@ -4,4 +4,5 @@
     <cache-path name="documents" path="documents/" />
     <cache-path name="ai_notes" path="ai_notes/" />
     <cache-path name="voice_notes" path="voice_notes/" />
+    <cache-path name="shared_apk" path="shared_apk/" />
 </paths>

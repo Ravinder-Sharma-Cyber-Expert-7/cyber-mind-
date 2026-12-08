@@ -9,8 +9,11 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.net.Uri
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
@@ -59,7 +62,9 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ScreenShare
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Videocam
@@ -106,9 +111,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
-import com.example.ai.AiBotPersona
-import com.example.ai.AiModelOption
 import com.example.data.CommunityPost
+import com.example.data.DmThread
 import com.example.data.GlobalChatMessage
 import com.example.data.LiveAttendee
 import com.example.data.LiveMessage
@@ -320,17 +324,20 @@ fun LiveClassScreen(
     messages: List<LiveMessage>,
     autoJoinFlag: Boolean,
     isAdminAccount: Boolean,
+    isRefreshingLiveState: Boolean = false,
+    onRefreshLiveState: () -> Unit = {},
     onConsumeAutoJoin: () -> Unit,
     onJoinSession: (String) -> Unit,
     onLeaveSession: (String) -> Unit,
     onSendMessage: (String, String, () -> Unit) -> Unit,
-    onHostToggleLive: (Boolean, String) -> Unit,
+    onHostToggleLive: (Boolean, String, String) -> Unit,
     onHostReRingAll: () -> Unit = {},
     onShowMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     var inMeeting by remember { mutableStateOf(false) }
+    var webViewReloadTick by remember { mutableIntStateOf(0) }
     var doubtInput by remember { mutableStateOf("") }
 
     // Password-Protected Live Class Host Control (@123hack123) directly inside Live tab
@@ -339,14 +346,30 @@ fun LiveClassScreen(
     var hostPasswordInput by remember { mutableStateOf("") }
     var hostPassError by remember { mutableStateOf<String?>(null) }
     var hostClassTitle by remember(liveState.title) {
-        mutableStateOf(liveState.title.ifBlank { "Cyber Mind Zoom-Style Live Class" })
+        mutableStateOf(liveState.title.ifBlank { "Cyber Mind Live Masterclass" })
+    }
+    var hostCustomRoomUrl by remember(liveState.customRoomUrl) {
+        mutableStateOf(liveState.customRoomUrl)
     }
 
     val activeCount = remember(attendees) { attendees.count { it.activeNow } }
-    val roomName = liveState.roomName.ifBlank { "CyberMindZPlusLiveRoom" }
+    val rawRoom = liveState.roomName.ifBlank { "CyberMindAcademyLive" }
+    val cleanRoom = remember(rawRoom) {
+        rawRoom.replace(Regex("[^A-Za-z0-9]"), "").take(28).ifBlank { "CyberMindAcademyLive" }
+    }
     val displayRoll = profile.rollNumber.ifBlank { CyberUtils.generateRollNumber(profile.userId) }
-    val jitsiUrl =
-        "https://meet.jit.si/$roomName#userInfo.displayName=\"${profile.name.replace("\"", "")} ($displayRoll)\"&config.prejoinPageEnabled=false&config.startWithAudioMuted=false"
+    val encodedLabel = remember(profile.name, displayRoll) {
+        Uri.encode("${profile.name.ifBlank { "Student" }} ($displayRoll)")
+    }
+    // Zero-login WebRTC room (VDO.Ninja) by default, OR custom Meet/Zoom/YouTube Live link set by Host
+    val liveRoomUrl = remember(liveState.customRoomUrl, cleanRoom, encodedLabel, hostUnlocked, isAdminAccount) {
+        val custom = liveState.customRoomUrl.trim()
+        if (custom.startsWith("http://", ignoreCase = true) || custom.startsWith("https://", ignoreCase = true)) {
+            custom
+        } else {
+            "https://vdo.ninja/?room=$cleanRoom&label=$encodedLabel&autostart&cleanoutput=0&quality=1"
+        }
+    }
 
     val mediaPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -429,6 +452,23 @@ fun LiveClassScreen(
                             )
                         }
                         IconButton(
+                            onClick = onRefreshLiveState,
+                            enabled = !isRefreshingLiveState,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(NeonCyan.copy(alpha = 0.14f))
+                                .border(1.dp, NeonCyan.copy(alpha = 0.45f), CircleShape)
+                                .testTag("live_sync_server_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = "Sync Live Class Status from Cloud",
+                                tint = NeonCyan,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        IconButton(
                             onClick = { showHostDialog = true },
                             modifier = Modifier
                                 .size(34.dp)
@@ -495,18 +535,18 @@ fun LiveClassScreen(
                             Text(if (inMeeting) "Leave Class" else strings.joinLiveClass, fontWeight = FontWeight.Bold)
                         }
                         OutlinedButton(
-                            onClick = { CyberUtils.openExternalUrl(context, jitsiUrl) },
+                            onClick = { CyberUtils.openExternalUrl(context, liveRoomUrl) },
                             modifier = Modifier
                                 .height(48.dp)
                                 .testTag("live_screen_share_external_button"),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Icon(Icons.Filled.ScreenShare, contentDescription = "Full Screen Share", modifier = Modifier.size(18.dp))
+                            Icon(Icons.Filled.ScreenShare, contentDescription = "Open in Full Browser", modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Share")
+                            Text("Browser")
                         }
                     }
-                    if (isAdminAccount) {
+                    if (hostUnlocked || isAdminAccount) {
                         Spacer(Modifier.height(10.dp))
                         OutlinedButton(
                             onClick = onHostReRingAll,
@@ -527,11 +567,29 @@ fun LiveClassScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = onRefreshLiveState,
+                        enabled = !isRefreshingLiveState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                            .testTag("live_check_now_button"),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Filled.Refresh, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (isRefreshingLiveState) "Checking Cloud Live Server..." else "Check Live Class Now",
+                            color = NeonCyan,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }
 
-        // Embedded Zoom-Style Jitsi Meet WebRTC Video + Screen Share Room
+        // Embedded Zero-Login WebRTC Live Video + Audio Room (VDO.Ninja / Custom Host Link)
         if (liveState.liveActive && inMeeting) {
             item {
                 CyberGlassCard(glowTint = NeonCyan) {
@@ -540,41 +598,97 @@ fun LiveClassScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CyberBadge(text = "ENCRYPTED LIVE VIDEO & SCREEN SHARE", color = NeonCyan)
-                        Text(
-                            text = "Room: $roomName",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        CyberBadge(
+                            text = if (liveState.customRoomUrl.isNotBlank()) "CUSTOM LIVE STREAM" else "ZERO-LOGIN LIVE VIDEO",
+                            color = NeonCyan
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Reconnect",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = VipGold,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { webViewReloadTick++ }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                            )
+                            Text(
+                                text = "Full Browser",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MatrixGreen,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { CyberUtils.openExternalUrl(context, liveRoomUrl) }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                     Spacer(Modifier.height(10.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(340.dp)
+                            .height(380.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .border(1.dp, NeonCyan.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                            .background(ObsidianVoid)
                     ) {
                         AndroidView(
                             factory = { ctx ->
                                 WebView(ctx).apply {
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
+                                    settings.databaseEnabled = true
+                                    settings.allowContentAccess = true
+                                    settings.javaScriptCanOpenWindowsAutomatically = true
                                     settings.mediaPlaybackRequiresUserGesture = false
+                                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                                     settings.userAgentString =
-                                        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
-                                    webViewClient = WebViewClient()
-                                    webChromeClient = object : WebChromeClient() {
-                                        override fun onPermissionRequest(request: PermissionRequest?) {
-                                            request?.grant(request.resources)
+                                        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Mobile Safari/537.36"
+                                    webViewClient = object : WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(
+                                            view: WebView?,
+                                            request: WebResourceRequest?
+                                        ): Boolean {
+                                            return false
                                         }
                                     }
-                                    loadUrl(jitsiUrl)
+                                    webChromeClient = object : WebChromeClient() {
+                                        override fun onPermissionRequest(request: PermissionRequest?) {
+                                            if (request != null) {
+                                                post {
+                                                    try {
+                                                        request.grant(request.resources)
+                                                    } catch (_: Exception) {
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    loadUrl(liveRoomUrl)
                                 }
+                            },
+                            update = { webView ->
+                                if (webView.tag != "$liveRoomUrl#$webViewReloadTick") {
+                                    webView.tag = "$liveRoomUrl#$webViewReloadTick"
+                                    webView.loadUrl(liveRoomUrl)
+                                }
+                            },
+                            onRelease = { webView ->
+                                webView.loadUrl("about:blank")
+                                webView.stopLoading()
+                                webView.destroy()
                             },
                             modifier = Modifier.fillMaxSize()
                         )
                     }
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Tip: Allow Camera & Mic when prompted. Tap 'Full Browser' above for full-screen video or screen sharing.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -714,12 +828,8 @@ fun LiveClassScreen(
                         Button(
                             onClick = {
                                 if (hostPasswordInput == "@123hack123") {
-                                    if (!isAdminAccount) {
-                                        hostPassError = "Sign in with Founder Google account (ravindershrma008@gmail.com) for Firestore live broadcast authority."
-                                    } else {
-                                        hostUnlocked = true
-                                        hostPasswordInput = ""
-                                    }
+                                    hostUnlocked = true
+                                    hostPasswordInput = ""
                                 } else {
                                     hostPassError = "Incorrect host password."
                                 }
@@ -737,9 +847,17 @@ fun LiveClassScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("live_host_title_input")
                         )
+                        OutlinedTextField(
+                            value = hostCustomRoomUrl,
+                            onValueChange = { hostCustomRoomUrl = it.take(300) },
+                            label = { Text("Custom Live Link (Optional: Meet/Zoom/YT)") },
+                            placeholder = { Text("Leave blank for built-in zero-login WebRTC") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth().testTag("live_host_custom_url_input")
+                        )
                         Button(
                             onClick = {
-                                onHostToggleLive(!liveState.liveActive, hostClassTitle)
+                                onHostToggleLive(!liveState.liveActive, hostClassTitle, hostCustomRoomUrl.trim())
                                 showHostDialog = false
                             },
                             modifier = Modifier.fillMaxWidth().height(50.dp).testTag("live_host_start_stop_button"),
@@ -794,27 +912,32 @@ fun CommunityScreen(
     publicProfiles: List<PublicProfile>,
     posts: List<CommunityPost>,
     globalChatMessages: List<GlobalChatMessage>,
-    globalAiReplying: Boolean,
-    languageCode: String,
+    dmThreads: List<DmThread>,
+    isRefreshingDirectory: Boolean,
     initialSubTab: Int,
     onConsumeInitialSubTab: () -> Unit,
     isAdmin: Boolean,
     observeComments: (String) -> Flow<List<PostComment>>,
+    onRefreshCloudDirectory: () -> Unit,
+    onOpenStudentProfile: (PublicProfile) -> Unit,
+    onToggleFollowStudent: (PublicProfile) -> Unit,
+    onOpenDm: (PublicProfile) -> Unit,
     onPublishPost: (content: String, tag: String, imageBase64: String, onDone: () -> Unit) -> Unit,
     onToggleLike: (CommunityPost) -> Unit,
     onAddComment: (postId: String, text: String, onDone: () -> Unit) -> Unit,
     onDeletePost: (String) -> Unit,
-    onSendGlobalChatText: (String, Boolean, AiBotPersona, AiModelOption, () -> Unit) -> Unit,
+    onSendGlobalChatText: (String, () -> Unit) -> Unit,
     onSendGlobalChatAttachment: (String, String, String, String, String) -> Unit,
     onDeleteGlobalChatMessage: (String) -> Unit,
     onJumpToLiveCall: () -> Unit,
+    onOpenAiHelpdesk: () -> Unit,
     onShowMessage: (String) -> Unit
 ) {
-    var selectedSubTab by remember { mutableIntStateOf(initialSubTab.coerceIn(0, 1)) }
+    var selectedSubTab by remember { mutableIntStateOf(initialSubTab.coerceIn(0, 2)) }
 
     LaunchedEffect(initialSubTab) {
         if (initialSubTab != 0) {
-            selectedSubTab = initialSubTab.coerceIn(0, 1)
+            selectedSubTab = initialSubTab.coerceIn(0, 2)
             onConsumeInitialSubTab()
         }
     }
@@ -832,44 +955,62 @@ fun CommunityScreen(
             Tab(
                 selected = selectedSubTab == 0,
                 onClick = { selectedSubTab = 0 },
-                text = { Text("Study Feed") },
+                text = { Text("Feed") },
                 icon = { Icon(Icons.Filled.PhotoLibrary, contentDescription = null) },
                 modifier = Modifier.testTag("community_subtab_feed")
             )
             Tab(
                 selected = selectedSubTab == 1,
                 onClick = { selectedSubTab = 1 },
-                text = { Text("Global Chat + AI") },
+                text = { Text("Group") },
                 icon = { Icon(Icons.Filled.Forum, contentDescription = null) },
                 modifier = Modifier.testTag("community_subtab_chat")
             )
+            Tab(
+                selected = selectedSubTab == 2,
+                onClick = { selectedSubTab = 2 },
+                text = { Text("DMs (${dmThreads.size})") },
+                icon = { Icon(Icons.Filled.MailOutline, contentDescription = null) },
+                modifier = Modifier.testTag("community_subtab_dm")
+            )
         }
 
-        if (selectedSubTab == 0) {
-            InstagramStudyFeedSection(
+        when (selectedSubTab) {
+            0 -> InstagramStudyFeedSection(
                 currentProfile = currentProfile,
                 publicProfiles = publicProfiles,
                 posts = posts,
+                isRefreshingDirectory = isRefreshingDirectory,
                 isAdmin = isAdmin,
                 observeComments = observeComments,
+                onRefreshCloudDirectory = onRefreshCloudDirectory,
+                onOpenStudentProfile = onOpenStudentProfile,
+                onToggleFollowStudent = onToggleFollowStudent,
                 onPublishPost = onPublishPost,
                 onToggleLike = onToggleLike,
                 onAddComment = onAddComment,
                 onDeletePost = onDeletePost,
                 onShowMessage = onShowMessage
             )
-        } else {
-            GlobalStudentChatSection(
+            1 -> GlobalStudentChatSection(
                 profile = currentProfile,
                 messages = globalChatMessages,
-                aiReplying = globalAiReplying,
-                languageCode = languageCode,
                 isAdmin = isAdmin,
+                publicProfiles = publicProfiles,
+                onOpenStudentProfile = onOpenStudentProfile,
                 onSendText = onSendGlobalChatText,
                 onSendAttachment = onSendGlobalChatAttachment,
                 onDeleteMessage = onDeleteGlobalChatMessage,
                 onJumpToLiveCall = onJumpToLiveCall,
+                onOpenAiHelpdesk = onOpenAiHelpdesk,
                 onShowMessage = onShowMessage
+            )
+            else -> DirectMessagesInboxSection(
+                currentProfile = currentProfile,
+                dmThreads = dmThreads,
+                publicProfiles = publicProfiles,
+                onOpenDm = onOpenDm,
+                onOpenStudentProfile = onOpenStudentProfile
             )
         }
     }
@@ -880,8 +1021,12 @@ private fun InstagramStudyFeedSection(
     currentProfile: UserProfile,
     publicProfiles: List<PublicProfile>,
     posts: List<CommunityPost>,
+    isRefreshingDirectory: Boolean,
     isAdmin: Boolean,
     observeComments: (String) -> Flow<List<PostComment>>,
+    onRefreshCloudDirectory: () -> Unit,
+    onOpenStudentProfile: (PublicProfile) -> Unit,
+    onToggleFollowStudent: (PublicProfile) -> Unit,
     onPublishPost: (content: String, tag: String, imageBase64: String, onDone: () -> Unit) -> Unit,
     onToggleLike: (CommunityPost) -> Unit,
     onAddComment: (postId: String, text: String, onDone: () -> Unit) -> Unit,
@@ -891,7 +1036,6 @@ private fun InstagramStudyFeedSection(
     val context = LocalContext.current
     val strings = LocalAppStrings.current
     var searchQuery by remember { mutableStateOf("") }
-    var selectedMember by remember { mutableStateOf<PublicProfile?>(null) }
     var commentPost by remember { mutableStateOf<CommunityPost?>(null) }
 
     var postInput by remember { mutableStateOf("") }
@@ -915,12 +1059,17 @@ private fun InstagramStudyFeedSection(
         }
     }
 
+    val profilesById = remember(publicProfiles) {
+        publicProfiles.associateBy { it.userId.ifBlank { it.id } }
+    }
+
     val filteredMembers = remember(publicProfiles, searchQuery) {
-        val q = searchQuery.trim().lowercase()
+        val q = searchQuery.trim().lowercase().removePrefix("@")
         if (q.isEmpty()) publicProfiles.take(6)
         else publicProfiles.filter {
             it.name.lowercase().contains(q) ||
                 it.rollNumber.lowercase().contains(q) ||
+                it.username.lowercase().contains(q) ||
                 it.bio.lowercase().contains(q)
         }
     }
@@ -932,19 +1081,43 @@ private fun InstagramStudyFeedSection(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Real-Time Student ID / Roll Number / Name Search
+        // Real-Time Cloud Student Directory Search (Roll Number, @username, or Name)
         item {
             CyberGlassCard(glowTint = NeonCyan) {
-                Text(
-                    text = "Find Cyber Mind Students (Name or Roll No)",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = NeonCyan
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Find Students (${publicProfiles.size} in Cloud)",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = NeonCyan,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Tap any student to view full profile, Follow & DM",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onRefreshCloudDirectory,
+                        enabled = !isRefreshingDirectory,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        modifier = Modifier.testTag("community_cloud_sync_button")
+                    ) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Sync Cloud Students", tint = NeonCyan, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (isRefreshingDirectory) "Syncing" else "Sync", style = MaterialTheme.typography.labelSmall, color = NeonCyan)
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it.take(60) },
-                    placeholder = { Text("Search name or Roll No (e.g., CM-2026-...)") },
+                    placeholder = { Text("Search Roll No (CM-...), @username, or Name") },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = NeonCyan) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("community_search_input")
@@ -952,36 +1125,94 @@ private fun InstagramStudyFeedSection(
                 Spacer(Modifier.height(10.dp))
                 if (filteredMembers.isEmpty()) {
                     Text(
-                        text = "No matching members found.",
+                        text = if (searchQuery.isBlank()) {
+                            "Tap Sync above to fetch newly registered students from cloud."
+                        } else {
+                            "No student matched \"$searchQuery\". Tap Sync above to refresh live cloud directory."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         filteredMembers.forEach { member ->
+                            val memberUid = member.userId.ifBlank { member.id }
+                            val isMe = memberUid == currentProfile.userId
+                            val isFollowing = memberUid in currentProfile.followingIds ||
+                                currentProfile.userId in member.followerIds
+                            val handle = member.username.ifBlank { CyberUtils.buildDefaultUsername(member.name, memberUid) }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(ObsidianVoid.copy(alpha = 0.6f))
-                                    .border(1.dp, CyberBorder, RoundedCornerShape(12.dp))
-                                    .clickable { selectedMember = member }
+                                    .background(ObsidianVoid.copy(alpha = 0.65f))
+                                    .border(1.dp, if (member.onlineNow) MatrixGreen.copy(alpha = 0.45f) else CyberBorder, RoundedCornerShape(12.dp))
+                                    .clickable { onOpenStudentProfile(member) }
                                     .padding(10.dp)
-                                    .testTag("member_row_${member.userId}")
+                                    .testTag("member_row_$memberUid")
                             ) {
-                                CyberAvatar(name = member.name, avatarBase64 = member.avatarBase64, size = 40.dp)
+                                Box {
+                                    CyberAvatar(
+                                        name = member.name,
+                                        avatarBase64 = member.avatarBase64,
+                                        size = 42.dp,
+                                        borderColor = if (member.onlineNow) MatrixGreen else NeonCyan
+                                    )
+                                    if (member.onlineNow) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomEnd)
+                                                .size(11.dp)
+                                                .clip(CircleShape)
+                                                .background(MatrixGreen)
+                                                .border(2.dp, ObsidianVoid, CircleShape)
+                                        )
+                                    }
+                                }
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(member.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                                     Text(
-                                        text = "${member.rollNumber.ifBlank { "Student" }} • ${member.bio.ifBlank { "Cyber Mind Learner" }}",
-                                        style = MaterialTheme.typography.bodySmall,
+                                        text = member.name,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = "${member.rollNumber.ifBlank { "Student" }} • @$handle",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = NeonCyan,
+                                        fontFamily = MonoFontFamily,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = "${member.followerIds.size} followers • LV ${member.dayLevel.coerceAtLeast(1)}",
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1
                                     )
                                 }
-                                CyberBadge(text = "${member.streakDays}d", color = VipGold)
+                                if (isMe) {
+                                    CyberBadge(text = "YOU", color = VipGold)
+                                } else {
+                                    Button(
+                                        onClick = { onToggleFollowStudent(member) },
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = if (isFollowing) CyberSurfaceElevated else NeonCyan,
+                                            contentColor = if (isFollowing) MatrixGreen else ObsidianVoid
+                                        ),
+                                        shape = RoundedCornerShape(10.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.testTag("follow_member_$memberUid")
+                                    ) {
+                                        Text(
+                                            text = if (isFollowing) "Following" else "Follow",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1092,7 +1323,21 @@ private fun InstagramStudyFeedSection(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                val target = profilesById[post.authorId] ?: PublicProfile(
+                                    id = post.authorId,
+                                    userId = post.authorId,
+                                    name = post.authorName,
+                                    rollNumber = post.authorRollNumber,
+                                    avatarBase64 = post.authorAvatarBase64
+                                )
+                                onOpenStudentProfile(target)
+                            }
+                            .padding(2.dp)
                     ) {
                         CyberAvatar(name = post.authorName, avatarBase64 = post.authorAvatarBase64, size = 38.dp)
                         Column {
@@ -1183,50 +1428,6 @@ private fun InstagramStudyFeedSection(
                             style = MaterialTheme.typography.labelMedium,
                             color = NeonCyan
                         )
-                    }
-                }
-            }
-        }
-    }
-
-    // Public Profile Viewer Dialog (Zero PII)
-    selectedMember?.let { member ->
-        Dialog(onDismissRequest = { selectedMember = null }) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = CyberSurface,
-                modifier = Modifier.border(1.dp, NeonCyan.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    CyberAvatar(name = member.name, avatarBase64 = member.avatarBase64, size = 76.dp, borderColor = VipGold)
-                    Spacer(Modifier.height(10.dp))
-                    Text(member.name, style = MaterialTheme.typography.titleLarge, color = Color.White, fontWeight = FontWeight.Bold)
-                    if (member.rollNumber.isNotBlank()) {
-                        Spacer(Modifier.height(4.dp))
-                        CyberBadge(text = "ROLL NO: ${member.rollNumber}", color = NeonCyan)
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = member.bio.ifBlank { "Cyber Mind Student" },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CyberBadge(text = "${member.streakDays}d Streak", color = VipGold)
-                        CyberBadge(text = "${member.completedCount} Certified", color = MatrixGreen)
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Button(
-                        onClick = { selectedMember = null },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = NeonCyan, contentColor = ObsidianVoid)
-                    ) {
-                        Text("Close", fontWeight = FontWeight.Bold)
                     }
                 }
             }

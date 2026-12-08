@@ -101,7 +101,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.R
-import com.example.ai.AiBotPersona
 import com.example.ai.AiModelOption
 import com.example.ai.DualAiRouter
 import com.example.data.UserProfile
@@ -131,6 +130,7 @@ import com.example.utils.CyberUtils
 fun FounderAboutMeScreen(
     showBackButton: Boolean = false,
     onBack: () -> Unit = {},
+    onOpenShareApp: () -> Unit = {},
     onTriggerHiddenAdminVault: () -> Unit
 ) {
     if (showBackButton) {
@@ -365,7 +365,7 @@ fun FounderAboutMeScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Recognized for hands-on excellence in Penetration Testing, System Hardening, Cyber Scam Recovery Support, and building next-generation AI automation assistants (Radha AI, Mayra AI, Jarvis System Automation & CYBER-REVO AI), Ravinder Sharma built Cyber Mind as a flagship all-in-one academy for India's next generation of ethical defenders and builders.",
+                            text = "Recognized for hands-on excellence in Penetration Testing, System Hardening, Cyber Scam Recovery Support, and building next-generation AI automation systems (Gemini & ChatGPT Study Helpdesk, Jarvis System Automation & CYBER-REVO AI), Ravinder Sharma built Cyber Mind as a flagship all-in-one academy for India's next generation of ethical defenders and builders.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -404,8 +404,8 @@ fun FounderAboutMeScreen(
                     FounderDetailTile(
                         icon = Icons.Filled.Memory,
                         accent = NeonCyan,
-                        title = "AI Assistants & Automation Systems",
-                        body = "Creator of Radha Cyber AI, Mayra Dev AI, Jarvis Desktop & System Automation, CYBER-REVO AI, and WhatsApp AI Auto-Reply Engine."
+                        title = "AI Helpdesk & Automation Systems",
+                        body = "Creator of Gemini & ChatGPT Study Helpdesk, Jarvis Desktop & System Automation, CYBER-REVO AI, and WhatsApp AI Auto-Reply Engine."
                     )
                     Spacer(Modifier.height(10.dp))
 
@@ -550,6 +550,14 @@ fun FounderAboutMeScreen(
                                     "https://github.com/Ravinder-Sharma-Cyber-Expert-7"
                                 )
                             }
+                        )
+                        VipPlatformLinkButton(
+                            icon = Icons.Filled.Send,
+                            title = "Share Cyber Mind App (APK & Link)",
+                            subtitle = "Invite friends & students with 1 tap",
+                            accent = VipGold,
+                            tag = "founder_share_app_button",
+                            onClick = onOpenShareApp
                         )
                     }
                 }
@@ -725,22 +733,17 @@ fun SettingsScreen(
     backgroundAlertsEnabled: Boolean,
     callRingtoneEnabled: Boolean,
     callVibrationEnabled: Boolean,
-    defaultAiBot: String,
     defaultAiModel: String,
     dataSaverMedia: Boolean,
     studyStreakReminders: Boolean,
-    passwordLockConfigured: Boolean,
-    passwordLockEnabled: Boolean,
     onSelectLanguage: (String) -> Unit,
     onToggleBackgroundAlerts: (Boolean) -> Unit,
     onToggleCallRingtone: (Boolean) -> Unit,
     onToggleCallVibration: (Boolean) -> Unit,
-    onSelectDefaultAiBot: (String) -> Unit,
     onSelectDefaultAiModel: (String) -> Unit,
     onToggleDataSaverMedia: (Boolean) -> Unit,
     onToggleStudyStreakReminders: (Boolean) -> Unit,
-    onTogglePasswordLock: (Boolean) -> Unit,
-    onSetOrChangePassword: () -> Unit,
+    onOpenShareApp: () -> Unit = {},
     onSignOut: () -> Unit,
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit
@@ -902,65 +905,7 @@ fun SettingsScreen(
                 }
             }
 
-            // 2. Z-Plus Student Password Lock Controls
-            item {
-                CyberGlassCard(glowTint = VipGold) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Filled.Lock, contentDescription = null, tint = VipGold)
-                            Text(
-                                text = "STUDENT PASSWORD LOCK",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = VipGold,
-                                fontFamily = MonoFontFamily,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        CyberBadge(
-                            text = if (passwordLockConfigured && passwordLockEnabled) "LOCKED ON LAUNCH" else "OPTIONAL",
-                            color = if (passwordLockConfigured && passwordLockEnabled) MatrixGreen else NeonCyan
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    if (passwordLockConfigured) {
-                        SettingsSwitchRow(
-                            icon = Icons.Filled.Key,
-                            tint = VipGold,
-                            title = "Require Password on App Launch",
-                            subtitle = "Keep active session protected by PBKDF2-HMAC-SHA256 lock",
-                            checked = passwordLockEnabled,
-                            tag = "settings_password_lock_switch",
-                            onCheckedChange = onTogglePasswordLock
-                        )
-                        Spacer(Modifier.height(10.dp))
-                    }
-                    Button(
-                        onClick = onSetOrChangePassword,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("settings_set_change_password_button"),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = VipGold, contentColor = ObsidianVoid)
-                    ) {
-                        Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (passwordLockConfigured) "Change Student Password" else "Set Personal Student Password",
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-
-            // 3. Global Country & Multi-Language Selector (17 Countries/Languages)
+            // 2. Global Country & Multi-Language Selector (17 Countries/Languages)
             item {
                 CyberGlassCard(glowTint = NeonCyan) {
                     Row(
@@ -1133,32 +1078,7 @@ fun SettingsScreen(
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    Text("Default AI Mentor Persona", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AiBotPersona.entries.forEach { persona ->
-                            val picked = defaultAiBot == persona.name
-                            FilterChip(
-                                selected = picked,
-                                onClick = {
-                                    onSelectDefaultAiBot(persona.name)
-                                    onShowMessage("Default AI Mentor: ${persona.displayName}")
-                                },
-                                label = { Text(persona.displayName, style = MaterialTheme.typography.labelSmall) },
-                                modifier = Modifier.weight(1f).testTag("settings_ai_bot_${persona.name}"),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    selectedContainerColor = ElectricViolet.copy(alpha = 0.22f),
-                                    selectedLabelColor = ElectricViolet
-                                )
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(10.dp))
-                    Text("Default AI Model Engine", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Default AI Helpdesk Engine (Gemini AI & ChatGPT)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(6.dp))
                     Row(
                         modifier = Modifier
@@ -1324,6 +1244,21 @@ fun SettingsScreen(
                         Icon(Icons.Filled.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Clear Temporary Cache (${cacheSizeKb} KB)")
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = onOpenShareApp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("settings_share_app_button"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = VipGold, contentColor = ObsidianVoid)
+                    ) {
+                        Icon(Icons.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Share Cyber Mind App (APK + Link)", fontWeight = FontWeight.Bold)
                     }
 
                     Spacer(Modifier.height(10.dp))

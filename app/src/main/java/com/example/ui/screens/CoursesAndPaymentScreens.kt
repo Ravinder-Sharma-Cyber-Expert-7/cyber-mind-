@@ -89,6 +89,7 @@ import com.example.data.UserProfile
 import com.example.localization.LocalAppStrings
 import com.example.ui.components.CyberBadge
 import com.example.ui.components.CyberGlassCard
+import com.example.ui.components.VipAnimatedButton
 import com.example.ui.theme.AlertCrimson
 import com.example.ui.theme.CyberBorder
 import com.example.ui.theme.CyberSurface
@@ -389,7 +390,12 @@ fun CoursesScreen(
                     modifier = Modifier.fillMaxWidth().testTag("request_course_details_input")
                 )
                 Spacer(Modifier.height(12.dp))
-                Button(
+                VipAnimatedButton(
+                    text = strings.submitRequest,
+                    accentColor = NeonCyan,
+                    contentColor = ObsidianVoid,
+                    height = 48.dp,
+                    modifier = Modifier.testTag("submit_course_request_button"),
                     onClick = {
                         if (reqTopic.trim().length < 2) {
                             onShowMessage("Enter a course topic first.")
@@ -399,19 +405,8 @@ fun CoursesScreen(
                                 reqDetails = ""
                             }
                         }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("submit_course_request_button"),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = NeonCyan,
-                        contentColor = ObsidianVoid
-                    )
-                ) {
-                    Text(strings.submitRequest, fontWeight = FontWeight.Bold)
-                }
+                    }
+                )
             }
         }
 
@@ -527,23 +522,15 @@ private fun CourseCatalogCard(
         }
 
         Spacer(Modifier.height(12.dp))
-        Button(
-            onClick = onAction,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(46.dp)
-                .testTag("course_action_${course.id}"),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = accent,
-                contentColor = ObsidianVoid
-            )
-        ) {
-            Text(
-                text = if (isUnlocked) strings.openCourse else "Unlock via UPI • ₹${course.priceInr}",
-                fontWeight = FontWeight.Bold
-            )
-        }
+        VipAnimatedButton(
+            text = if (isUnlocked) strings.openCourse else "Unlock via UPI • ₹${course.priceInr}",
+            accentColor = accent,
+            contentColor = ObsidianVoid,
+            height = 48.dp,
+            shimmerEnabled = !isUnlocked,
+            modifier = Modifier.testTag("course_action_${course.id}"),
+            onClick = onAction
+        )
     }
 }
 

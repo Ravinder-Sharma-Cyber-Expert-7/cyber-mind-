@@ -114,7 +114,7 @@ object CourseCatalog {
         CourseEntity(
             id = "ai_development",
             title = "AI Development",
-            subtitle = "Build Custom AI Assistants like Radha AI, Mayra AI & CYBER-REVO AI",
+            subtitle = "Build Custom AI Assistants with Gemini AI, ChatGPT & CYBER-REVO AI",
             description = "End-to-end engineering of custom AI assistants, voice pipelines, RAG knowledge systems, WhatsApp AI auto-reply bots, and mobile/web AI deployment.",
             category = "Artificial Intelligence",
             paidCourse = true,
